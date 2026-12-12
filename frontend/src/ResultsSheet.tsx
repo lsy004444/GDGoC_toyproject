@@ -4,7 +4,7 @@ const modes = ['collapsed', 'default', 'expanded'] as const
 type Mode = typeof modes[number]
 const labels = { collapsed: '헤더만', default: '기본', expanded: '전체 화면' }
 
-export default function ResultsSheet({ count, children }: { count: number; children: ReactNode }) {
+export default function ResultsSheet({ count, sort, children }: { count: number; sort: string; children: ReactNode }) {
   const [mode, setMode] = useState<Mode>('default')
   const [position, setPosition] = useState<{ top: number; down: boolean }>()
   const drag = useRef<{ id: number; start: number; top: number; limit: number } | null>(null)
@@ -55,9 +55,9 @@ export default function ResultsSheet({ count, children }: { count: number; child
             event.preventDefault()
             setMode(modes[Math.max(0, Math.min(2, keys[event.key]))])
           }} />
-        <small>거리순</small>
+        <small>{sort}</small>
         <h2>이 지역 매물&nbsp; {count}개</h2>
-        <small>학교 근처, 선배들이 직접 공유한 방</small>
+        <small>{count ? '학교 근처, 선배들이 직접 공유한 방' : '조건에 맞는 매물이 없어요. 필터를 변경해 보세요.'}</small>
       </div>
       <div className="sheet-list" inert={mode === 'collapsed'}>{children}</div>
     </section>

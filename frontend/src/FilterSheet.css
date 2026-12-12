@@ -1,0 +1,24 @@
+﻿.chips .active { background: #f3eef9; border-color: #7455a0; color: #67468f }
+.filter-dialog { height: auto; bottom: max(28px, env(safe-area-inset-bottom)) }
+.filter-dialog form { padding: 20px; display: grid; gap: 20px }
+.filter-title, .choices, .filter-actions, .amount { display: flex; align-items: center; gap: 8px }
+.filter-title { justify-content: space-between }
+.filter-title button { width: 44px; height: 44px }
+.filter-dialog fieldset { margin: 0; border: none; padding: 0; min-width: 0 }
+.filter-dialog legend { padding: 0; margin-bottom: 4px }
+.filter-dialog [data-section]:focus { outline: none }
+.filter-dialog [data-section]:focus-visible { outline: 2px solid #7455a0; outline-offset: 4px }
+.choices { flex-wrap: wrap }
+.choices button, .filter-actions button { border: 1px solid #d4d4d4; border-radius: 8px; padding: 0 14px; height: 44px }
+.filter-dialog [aria-pressed=true], .filter-actions button[type=submit] { background: #7455a0; color: white; border-color: #7455a0 }
+.filter-actions button[type=submit] { flex: 1 }
+.filter-actions button:disabled { opacity: .5 }
+.amount { min-height: 44px; gap: 5px }
+.amount input { width: 70px; height: 38px; border: 0; border-bottom: 1px solid #aaa; text-align: center; font-size: 16px; appearance: textfield }
+.amount input::-webkit-inner-spin-button { appearance: none }
+.filter-dialog [role=alert] { color: #a12c21 }
+@media (max-width: 360px) {
+  .filter-dialog form { padding: 16px; gap: 12px }
+  .choices button { padding: 0 9px; font-size: 13px }
+  .amount input { width: 59px }
+}

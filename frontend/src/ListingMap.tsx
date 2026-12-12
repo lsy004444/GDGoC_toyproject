@@ -120,8 +120,13 @@ export default function ListingMap({ campus, listings, onSelect }: Props) {
 
   useLayoutEffect(() => {
     if (!instance) return
-    const { maps, map, clusterer } = instance
+    const { maps, map } = instance
     map.setCenter(new maps.LatLng(campus.lat, campus.lng))
+  }, [instance, campus])
+
+  useLayoutEffect(() => {
+    if (!instance) return
+    const { maps, clusterer } = instance
     const overlays = listings.map(item => {
       const button = document.createElement('button')
       button.className = 'price-marker'
@@ -133,9 +138,9 @@ export default function ListingMap({ campus, listings, onSelect }: Props) {
         clickable: true, yAnchor: 0.5,
       })
     })
-    clusterer.addMarkers(overlays)
+    if (overlays.length) clusterer.addMarkers(overlays)
     return () => clusterer.clear()
-  }, [instance, campus, listings, onSelect])
+  }, [instance, listings, onSelect])
 
   return (
     <section className="listing-map" aria-label={campus.name + (instance ? ' 주변 카카오맵' : ' 주변 임시 지도')}>

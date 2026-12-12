@@ -1,4 +1,6 @@
-﻿import ResultsSheet from './ResultsSheet'
+import FilterSheet from './FilterSheet'
+import { defaultFilters, filterListings, type Filters } from './filters'
+import ResultsSheet from './ResultsSheet'
 import ListingMap from './ListingMap'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
@@ -21,11 +23,11 @@ function campusPath(id: Campus['id']) {
   return id === 'sujeong' ? '/' : '/?campus=' + id
 }
 
-function MapPage() {
+function MapPage({ filters, onApply }: { filters: Filters; onApply: (value: Filters) => void }) {
   const [params] = useSearchParams()
   const campus = campuses.find(c => c.id === params.get('campus')) ?? campuses[0]
   const visibleListings = useMemo(
-    () => listings.filter(item => item.campusId === campus.id), [campus],
+    () => filterListings(listings, campus.id, filters), [campus, filters],
   )
   const [selectedId, setSelectedId] = useState<string>()
   const selected = findListing(selectedId)
@@ -51,18 +53,17 @@ function MapPage() {
               {option.name}
             </Link>)}
         </nav>
-        <div className="chips">{['유형', '월세', '보증금', '정렬'].map(label =>
-          <button disabled key={label}>{label} ﹀</button>)}</div>
+        <FilterSheet filters={filters} onApply={onApply} />
       </section>
       <ListingMap campus={campus} listings={visibleListings} onSelect={openPreview} />
-      <ResultsSheet key={campus.id} count={visibleListings.length}>
+      <ResultsSheet key={campus.id} sort={filters.sort} count={visibleListings.length}>
         {visibleListings.map(item =>
           <button className="row" key={item.id} onClick={() => openPreview(item.id)}>
             <img className="thumb" src={item.photo} alt="" />
             <span>
               <Price item={item} />{item.warning && <Warning />}
               <span className="title">{item.title}</span>
-              <small>양도 ・ {campus.name} 정문 도보 약 {item.minutes}분</small>
+              <small>{item.type} ・ {campus.name} 정문 도보 약 {item.minutes}분</small>
             </span>
             <Icon name="next" />
           </button>)}
@@ -75,7 +76,7 @@ function MapPage() {
           <img className="photo" src={selected.photo} alt={selected.title} />
           <Price item={selected} />
           <p>{selected.title}</p>
-          <p>양도 · 도보 약 {selected.minutes}분</p>
+          <p>{selected.type} · 도보 약 {selected.minutes}분</p>
           <Link to={`/listings/${selected.id}`}>매물 상세 보기<Icon name="forward" /></Link>
         </article>}
       </dialog>
@@ -96,7 +97,7 @@ function ListingDetail() {
       <img className="photo" src={item.photo} alt={item.title} />
       <div className="tabs"><b>매물 정보</b><button disabled>실거주 후기</button></div>
       <section className="info">
-        <span className="type">양도</span>{item.warning && <Warning />}
+        <span className="type">{item.type}</span>{item.warning && <Warning />}
         <h2>{item.title}</h2>
         <Price item={item} detail />
         <p>입주 가능일　협의</p>
@@ -113,9 +114,10 @@ function ListingDetail() {
 }
 
 export default function App() {
+  const [filters, setFilters] = useState(defaultFilters)
   return <BrowserRouter>
     <Routes>
-      <Route path="/" element={<MapPage />} />
+      <Route path="/" element={<MapPage filters={filters} onApply={setFilters} />} />
       <Route path="/listings/:listingId" element={<ListingDetail />} />
     </Routes>
   </BrowserRouter>
