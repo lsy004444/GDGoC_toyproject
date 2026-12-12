@@ -1,6 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Campus, Listing } from './mocks/listings'
 
+type PriceOverlay = { setMap(map: object | null): void }
+type Clusterer = {
+  addMarkers(overlays: PriceOverlay[]): void
+  clear(): void
+  setMap(map: object | null): void
+}
+
 type KakaoMaps = {
   load: (ready: () => void) => void
   LatLng: new (lat: number, lng: number) => object
@@ -10,8 +17,12 @@ type KakaoMaps = {
     setCenter(center: object): void
   }
   CustomOverlay: new (options: {
-    map: object; position: object; content: HTMLElement; clickable: boolean; yAnchor: number
-  }) => { setMap: (map: object | null) => void }
+    position: object; content: HTMLElement; clickable: boolean; yAnchor: number
+  }) => PriceOverlay
+  MarkerClusterer: new (options: {
+    map: object; minLevel: number; gridSize: number; averageCenter: boolean
+    styles: Record<string, string>[]
+  }) => Clusterer
 }
 
 // StrictMode와 상세 페이지에서 돌아오는 경우에도 SDK 요청을 공유한다.
@@ -27,7 +38,7 @@ function loadMaps(key: string) {
       script.remove()
       reject(new Error('카카오맵을 불러오지 못했습니다.'))
     }
-    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false`
+    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false&libraries=clusterer`
     script.onerror = fail
     script.onload = () => {
       const maps = (window as Window & { kakao?: { maps?: KakaoMaps } }).kakao?.maps
@@ -58,6 +69,7 @@ export default function ListingMap({ campus, listings, onSelect }: Props) {
   const [instance, setInstance] = useState<{
     maps: KakaoMaps
     map: InstanceType<KakaoMaps['Map']>
+    clusterer: Clusterer
   } | null>(null)
 
   useEffect(() => {
@@ -67,9 +79,11 @@ export default function ListingMap({ campus, listings, onSelect }: Props) {
 
     let disposed = false
     let observer: ResizeObserver | undefined
+    let clusterer: Clusterer | undefined
     function cleanup() {
       disposed = true
       observer?.disconnect()
+      clusterer?.setMap(null)
       element?.replaceChildren()
     }
 
@@ -77,6 +91,15 @@ export default function ListingMap({ campus, listings, onSelect }: Props) {
       if (disposed) return
       const map = new maps.Map(element, {
         center: new maps.LatLng(initialCampus.current.lat, initialCampus.current.lng), level: 4,
+      })
+      clusterer = new maps.MarkerClusterer({
+        map, minLevel: 5, gridSize: 72, averageCenter: true,
+        styles: [{
+          width: '44px', height: '44px', borderRadius: '50%', background: '#fff',
+          border: '1px solid #525252', boxShadow: '0 1px 3px #0002', color: '#262626',
+          fontSize: '14px', fontWeight: '700', lineHeight: '42px', textAlign: 'center',
+          cursor: 'pointer',
+        }],
       })
       // 카드 표시나 포커스 변경으로는 지도 중심을 다시 계산하지 않는다.
       let width = element.clientWidth
@@ -90,29 +113,28 @@ export default function ListingMap({ campus, listings, onSelect }: Props) {
         map.setCenter(center)
       })
       observer.observe(element)
-      setInstance({ maps, map })
+      setInstance({ maps, map, clusterer })
     }).catch(cleanup)
     return cleanup
   }, [])
 
   useLayoutEffect(() => {
     if (!instance) return
-    const { maps, map } = instance
-    const overlays: InstanceType<KakaoMaps['CustomOverlay']>[] = []
+    const { maps, map, clusterer } = instance
     map.setCenter(new maps.LatLng(campus.lat, campus.lng))
-    for (const item of listings) {
+    const overlays = listings.map(item => {
       const button = document.createElement('button')
       button.className = 'price-marker'
       button.textContent = `${item.deposit}/${item.rent}`
       button.onclick = () => onSelect(item.id)
-      overlays.push(new maps.CustomOverlay({
-        map, content: button, position: new maps.LatLng(item.lat, item.lng),
+      // 개별 가격과 묶음의 표시 여부는 클러스터러에서 관리한다.
+      return new maps.CustomOverlay({
+        content: button, position: new maps.LatLng(item.lat, item.lng),
         clickable: true, yAnchor: 0.5,
-      }))
-    }
-    return () => {
-      for (const overlay of overlays) overlay.setMap(null)
-    }
+      })
+    })
+    clusterer.addMarkers(overlays)
+    return () => clusterer.clear()
   }, [instance, campus, listings, onSelect])
 
   return (
