@@ -1,7 +1,8 @@
-﻿import ListingMap from './ListingMap'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { BrowserRouter, Link, Route, Routes, useParams } from 'react-router-dom'
-import { findListing, listings, type Listing } from './mocks/listings'
+﻿import ResultsSheet from './ResultsSheet'
+import ListingMap from './ListingMap'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { BrowserRouter, Link, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
+import { campuses, findListing, listings, type Campus, type Listing } from './mocks/listings'
 import './App.css'
 
 function Icon({ name }: { name: string }) {
@@ -16,7 +17,16 @@ function Warning() {
   return <span className="warning">⚠ 확인 필요</span>
 }
 
+function campusPath(id: Campus['id']) {
+  return id === 'sujeong' ? '/' : '/?campus=' + id
+}
+
 function MapPage() {
+  const [params] = useSearchParams()
+  const campus = campuses.find(c => c.id === params.get('campus')) ?? campuses[0]
+  const visibleListings = useMemo(
+    () => listings.filter(item => item.campusId === campus.id), [campus],
+  )
   const [selectedId, setSelectedId] = useState<string>()
   const selected = findListing(selectedId)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -34,26 +44,29 @@ function MapPage() {
       <small className="map-caption">1 메인 · 지도</small>
       <header><Icon name="school" /><h1>성신여대</h1><Icon name="user" /></header>
       <section className="filters">
-        <div className="campus"><b>수정캠퍼스</b><span>운정그린캠퍼스</span></div>
+        <nav className="campus" aria-label="캠퍼스 선택">
+          {campuses.map(option =>
+            <Link key={option.id} to={campusPath(option.id)} replace
+              aria-current={campus.id === option.id ? 'page' : undefined}>
+              {option.name}
+            </Link>)}
+        </nav>
         <div className="chips">{['유형', '월세', '보증금', '정렬'].map(label =>
           <button disabled key={label}>{label} ﹀</button>)}</div>
       </section>
-      <ListingMap onSelect={openPreview} />
-      <section className="results">
-        <small>거리순</small>
-        <h2>이 지역 매물&nbsp; {listings.length}개</h2>
-        <small>학교 근처, 선배들이 직접 공유한 방</small>
-        {listings.map(item =>
+      <ListingMap campus={campus} listings={visibleListings} onSelect={openPreview} />
+      <ResultsSheet key={campus.id} count={visibleListings.length}>
+        {visibleListings.map(item =>
           <button className="row" key={item.id} onClick={() => openPreview(item.id)}>
             <img className="thumb" src={item.photo} alt="" />
             <span>
               <Price item={item} />{item.warning && <Warning />}
               <span className="title">{item.title}</span>
-              <small>양도 ・ 수정 정문 도보 약 {item.minutes}분</small>
+              <small>양도 ・ {campus.name} 정문 도보 약 {item.minutes}분</small>
             </span>
             <Icon name="next" />
           </button>)}
-      </section>
+      </ResultsSheet>
       <dialog ref={dialog} aria-label="매물 미리보기" onClose={() => setSelectedId(undefined)}
         onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
         {selected && <article>
@@ -78,7 +91,7 @@ function ListingDetail() {
 
   return (
     <main>
-      <header><Link aria-label="지도로 돌아가기" to="/"><Icon name="back" /></Link>
+      <header><Link aria-label="지도로 돌아가기" to={campusPath(item.campusId)}><Icon name="back" /></Link>
         <h1>매물 상세</h1><Icon name="heart" /><Icon name="more" /></header>
       <img className="photo" src={item.photo} alt={item.title} />
       <div className="tabs"><b>매물 정보</b><button disabled>실거주 후기</button></div>
@@ -87,9 +100,9 @@ function ListingDetail() {
         <h2>{item.title}</h2>
         <Price item={item} detail />
         <p>입주 가능일　협의</p>
-        <p><Icon name="pin" /> 수정캠퍼스 정문까지 도보 약 {item.minutes}분</p>
-        <div className="area" />
-        <small>개인정보 보호를 위해 대략적인 위치만 표시해요.</small>
+        <p><Icon name="pin" /> {campuses.find(c => c.id === item.campusId)?.name} 정문까지 도보 약 {item.minutes}분</p>
+        {item.campusId === 'sujeong' && <div className="area" />}
+        {item.campusId === 'sujeong' && <small>개인정보 보호를 위해 대략적인 위치만 표시해요.</small>}
         <p>{item.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</p>
         <p>{item.description}</p>
         <footer><Icon name="user" /> 성신자취생　<small>학교 메일 인증 완료</small></footer>

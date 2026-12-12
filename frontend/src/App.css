@@ -1,6 +1,6 @@
 ﻿main { max-width: 390px; min-height: 100dvh; margin: auto; background: white; padding-bottom: 20px }
 header, .row, article a, .tabs, .campus, .chips { display: flex; align-items: center }
-.map-page { --overlap: 12px; height: 100dvh; display: flex; flex-direction: column; padding: 0; overflow: hidden }
+.map-page { position: relative; --overlap: 12px; --peek: calc(84px + env(safe-area-inset-bottom)); --rest: min(498px, max(55%, 100% - 202px)); height: 100dvh; display: flex; flex-direction: column; padding: 0; overflow: hidden }
 .map-page > :not(.results) { flex: none }
 .map-caption { padding: 8px 20px 4px; line-height: 16px }
 header { padding: 0 16px; height: 56px; gap: 10px; border-bottom: 1px solid #eee }
@@ -10,11 +10,13 @@ header a, article button { padding: 10px }
 .filters { padding: 16px 20px 12px }
 .campus { height: 52px; border: 1px solid #aa98c6; border-radius: 8px; padding: 4px; background: #fafafa; text-align: center }
 .campus > * { flex: 1; padding: 10px 0 }
-.campus b { background: #aa98c6; border-radius: 6px; box-shadow: 0 2px 4px #0002 }
+.campus [aria-current] { color: #262626; font-weight: bold; background: #aa98c6; border-radius: 6px; box-shadow: 0 2px 4px #0002 }
 .chips { margin-top: 12px; gap: 8px }
 .chips button, .location, .thumb, .photo, .area, .type { border: 1px solid #d4d4d4; border-radius: 8px }
 .chips button { flex: 1; height: 44px; font-size: 13px }
 .map { position: relative; height: 100%; background: #eee url('/figma/map.png') center/cover }
+.map.woonjeong { background: #f3eef9 }
+.map.woonjeong b { top: 48px }
 .map span, .map b, .location { position: absolute; background: white; padding: 9px 12px; border-radius: 7px }
 .map span { top: 10px; left: 14px; background: #fffc; font-size: 12px }
 .map b { top: 24px; right: 14px; background: #262626; color: white; font-weight: 400 }
@@ -22,14 +24,44 @@ header a, article button { padding: 10px }
 .map button { transform: translate(-50%, -50%) }
 .map button, .price-marker { position: absolute; background: white; border-radius: 7px; padding: 9px 12px; border: 1px solid #262626; font-weight: bold; box-shadow: 0 2px 4px #0002; min-height: 44px }
 .price-marker { position: static; white-space: nowrap }
-.listing-map { position: relative; height: min(290px, max(140px, 100dvh - 410px)); overflow: hidden; isolation: isolate }
+.listing-map { position: relative; height: calc(var(--rest) - 220px + var(--overlap)); overflow: hidden; isolation: isolate }
 /* 목록과 겹치는 부분은 지도 출처 표시 아래에 둔다. */
 .kakao-map { position: relative; height: calc(100% - var(--overlap)); overflow: hidden }
 .kakao-map[aria-hidden=true] { position: absolute; width: 100%; visibility: hidden }
 .location { right: 16px; bottom: 24px }
-.results { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: calc(-1 * var(--overlap)); border-radius: 16px 16px 0 0; background: white; padding: 10px 20px max(80px, env(safe-area-inset-bottom)); box-shadow: 0 -2px 6px #0001 }
-.results::before { content: ''; display: block; margin: 0 auto 16px; width: 36px; height: 4px; border-radius: 4px; background: #d4d4d4 }
-.results > small:first-child, article button { float: right }
+.map-page:has(.results[data-mode="collapsed"], .results[data-reveal-map="true"]) .listing-map {
+  height: calc(100% - 220px - var(--peek) + var(--overlap));
+}
+.results {
+  position: absolute;
+  inset: var(--rest) 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px 16px 0 0;
+  background: white;
+  box-shadow: 0 -2px 6px #0001;
+  transition: top 220ms ease-out;
+}
+.results[data-mode="expanded"] { top: 0; border-radius: 0 }
+.results[data-mode="collapsed"] { top: calc(100% - var(--peek)) }
+.results[data-dragging="true"] { transition: none }
+.sheet-header {
+  flex: 0 0 var(--peek);
+  padding: 0 20px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.sheet-header:active { cursor: grabbing }
+.sheet-handle { height: 30px; padding-top: 10px }
+.sheet-handle::before { content: ''; display: block; margin: auto; width: 36px; height: 4px; border-radius: 4px; background: #d4d4d4 }
+.sheet-header > small:first-of-type, article button { float: right }
+.sheet-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px }
+.sheet-list::after { content: ''; display: block; height: max(80px, env(safe-area-inset-bottom)) }
+@media (prefers-reduced-motion: reduce) {
+  .results { transition: none }
+}
 .results h2 { font-size: 16px; margin-bottom: 4px }
 .row { width: 100%; gap: 12px; padding: 16px 0; text-align: left; border-bottom: 1px solid #e5e5e5 }
 .row > span { flex: 1 }
@@ -62,8 +94,4 @@ footer { border-top: 1px solid #eee; margin-top: 20px; padding: 16px 0 }
   .thumb { width: 64px; height: 72px }
   .row { gap: 6px }
   .chips button { font-size: 12px }
-}
-@media (max-height: 510px) {
-  .map-page { overflow-y: auto }
-  .results { flex: none; overflow: visible }
 }

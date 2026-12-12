@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { listings } from './mocks/listings'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { Campus, Listing } from './mocks/listings'
 
 type KakaoMaps = {
   load: (ready: () => void) => void
@@ -46,9 +46,19 @@ function loadMaps(key: string) {
   return sdk
 }
 
-export default function ListingMap({ onSelect }: { onSelect: (id: string) => void }) {
+type Props = {
+  campus: Campus
+  listings: Listing[]
+  onSelect: (id: string) => void
+}
+
+export default function ListingMap({ campus, listings, onSelect }: Props) {
+  const initialCampus = useRef(campus)
   const container = useRef<HTMLDivElement>(null)
-  const [ready, setReady] = useState(false)
+  const [instance, setInstance] = useState<{
+    maps: KakaoMaps
+    map: InstanceType<KakaoMaps['Map']>
+  } | null>(null)
 
   useEffect(() => {
     const key = import.meta.env.VITE_KAKAO_MAP_KEY?.trim()
@@ -57,29 +67,17 @@ export default function ListingMap({ onSelect }: { onSelect: (id: string) => voi
 
     let disposed = false
     let observer: ResizeObserver | undefined
-    const overlays: InstanceType<KakaoMaps['CustomOverlay']>[] = []
     function cleanup() {
       disposed = true
       observer?.disconnect()
-      for (const overlay of overlays.splice(0)) overlay.setMap(null)
       element?.replaceChildren()
     }
 
     loadMaps(key).then(maps => {
       if (disposed) return
       const map = new maps.Map(element, {
-        center: new maps.LatLng(37.59149, 127.02245), level: 4,
+        center: new maps.LatLng(initialCampus.current.lat, initialCampus.current.lng), level: 4,
       })
-      for (const item of listings) {
-        const button = document.createElement('button')
-        button.className = 'price-marker'
-        button.textContent = `${item.deposit}/${item.rent}`
-        button.onclick = () => onSelect(item.id)
-        overlays.push(new maps.CustomOverlay({
-          map, content: button, position: new maps.LatLng(item.lat, item.lng),
-          clickable: true, yAnchor: 0.5,
-        }))
-      }
       // 카드 표시나 포커스 변경으로는 지도 중심을 다시 계산하지 않는다.
       let width = element.clientWidth
       let height = element.clientHeight
@@ -92,17 +90,37 @@ export default function ListingMap({ onSelect }: { onSelect: (id: string) => voi
         map.setCenter(center)
       })
       observer.observe(element)
-      setReady(true)
+      setInstance({ maps, map })
     }).catch(cleanup)
     return cleanup
-  }, [onSelect])
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!instance) return
+    const { maps, map } = instance
+    const overlays: InstanceType<KakaoMaps['CustomOverlay']>[] = []
+    map.setCenter(new maps.LatLng(campus.lat, campus.lng))
+    for (const item of listings) {
+      const button = document.createElement('button')
+      button.className = 'price-marker'
+      button.textContent = `${item.deposit}/${item.rent}`
+      button.onclick = () => onSelect(item.id)
+      overlays.push(new maps.CustomOverlay({
+        map, content: button, position: new maps.LatLng(item.lat, item.lng),
+        clickable: true, yAnchor: 0.5,
+      }))
+    }
+    return () => {
+      for (const overlay of overlays) overlay.setMap(null)
+    }
+  }, [instance, campus, listings, onSelect])
 
   return (
-    <section className="listing-map" aria-label={ready ? '수정캠퍼스 주변 카카오맵' : '수정캠퍼스 주변 임시 지도'}>
-      <div ref={container} className="kakao-map" aria-hidden={!ready} />
-      {!ready && <div className="map">
-        <span>지도 영역 · 수정캠퍼스 주변</span>
-        <b>수정캠퍼스</b>
+    <section className="listing-map" aria-label={campus.name + (instance ? ' 주변 카카오맵' : ' 주변 임시 지도')}>
+      <div ref={container} className="kakao-map" aria-hidden={!instance} />
+      {!instance && <div className={'map ' + campus.id}>
+        <span>지도 영역 · {campus.name} 주변</span>
+        <b>{campus.name}</b>
         {listings.map(item =>
           <button key={item.id} style={{ left: item.x + '%', top: item.y + '%' }}
             onClick={() => onSelect(item.id)}>
