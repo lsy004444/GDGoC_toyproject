@@ -1,24 +1,33 @@
 ﻿main { max-width: 390px; min-height: 100dvh; margin: auto; background: white; padding-bottom: 20px }
 header, .row, article a, .tabs, .campus, .chips { display: flex; align-items: center }
-header { padding: 0 20px; height: 56px; gap: 10px; border-bottom: 1px solid #eee }
+.map-page { --overlap: 12px; height: 100dvh; display: flex; flex-direction: column; padding: 0; overflow: hidden }
+.map-page > :not(.results) { flex: none }
+.map-caption { padding: 8px 20px 4px; line-height: 16px }
+header { padding: 0 16px; height: 56px; gap: 10px; border-bottom: 1px solid #eee }
 header h1 { flex: 1; font-size: 20px }
 header a + h1 { text-align: center; font-size: 16px }
 header a, article button { padding: 10px }
 .filters { padding: 16px 20px 12px }
-.campus { border: 1px solid #aa98c6; border-radius: 8px; padding: 4px; background: #fafafa; text-align: center }
-.campus > * { flex: 1; padding: 11px 0 }
+.campus { height: 52px; border: 1px solid #aa98c6; border-radius: 8px; padding: 4px; background: #fafafa; text-align: center }
+.campus > * { flex: 1; padding: 10px 0 }
 .campus b { background: #aa98c6; border-radius: 6px; box-shadow: 0 2px 4px #0002 }
 .chips { margin-top: 12px; gap: 8px }
 .chips button, .location, .thumb, .photo, .area, .type { border: 1px solid #d4d4d4; border-radius: 8px }
 .chips button { flex: 1; height: 44px; font-size: 13px }
-.map { position: relative; height: 295px; background: #eee url('/figma/map.png') center/cover }
-.map span, .map b, .location, .map button { position: absolute; background: white; padding: 9px 12px; border-radius: 7px }
+.map { position: relative; height: 100%; background: #eee url('/figma/map.png') center/cover }
+.map span, .map b, .location { position: absolute; background: white; padding: 9px 12px; border-radius: 7px }
 .map span { top: 10px; left: 14px; background: #fffc; font-size: 12px }
 .map b { top: 24px; right: 14px; background: #262626; color: white; font-weight: 400 }
 .map b::after { content: ''; position: absolute; top: 100%; left: 40%; border: 9px solid transparent; border-top-color: #262626 }
-.map button { transform: translate(-50%, -50%); border: 1px solid #262626; font-weight: bold; box-shadow: 0 2px 4px #0002; min-height: 44px }
+.map button { transform: translate(-50%, -50%) }
+.map button, .price-marker { position: absolute; background: white; border-radius: 7px; padding: 9px 12px; border: 1px solid #262626; font-weight: bold; box-shadow: 0 2px 4px #0002; min-height: 44px }
+.price-marker { position: static; white-space: nowrap }
+.listing-map { position: relative; height: min(290px, max(140px, 100dvh - 410px)); overflow: hidden; isolation: isolate }
+/* 목록과 겹치는 부분은 지도 출처 표시 아래에 둔다. */
+.kakao-map { position: relative; height: calc(100% - var(--overlap)); overflow: hidden }
+.kakao-map[aria-hidden=true] { position: absolute; width: 100%; visibility: hidden }
 .location { right: 16px; bottom: 24px }
-.results { position: relative; margin-top: -20px; border-radius: 20px 20px 0 0; background: white; padding: 10px 20px; box-shadow: 0 -2px 6px #0001 }
+.results { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: calc(-1 * var(--overlap)); border-radius: 16px 16px 0 0; background: white; padding: 10px 20px max(80px, env(safe-area-inset-bottom)); box-shadow: 0 -2px 6px #0001 }
 .results::before { content: ''; display: block; margin: 0 auto 16px; width: 36px; height: 4px; border-radius: 4px; background: #d4d4d4 }
 .results > small:first-child, article button { float: right }
 .results h2 { font-size: 16px; margin-bottom: 4px }
@@ -29,15 +38,15 @@ header a, article button { padding: 10px }
 strong { font-size: 18px }
 .warning, .type, .tag { display: inline-block; padding: 2px 6px; border-radius: 5px; font-size: 11px }
 .warning { margin-left: 6px; border: none; padding: 3px 0; width: 70px; text-align: center; background: url('/figma/warning.svg') center no-repeat; color: #886400; font-weight: bold }
-dialog { position: fixed; inset: auto 0 24px; width: min(364px, 94%); max-width: none; border: none; border-radius: 16px; padding: 0; color: inherit; box-shadow: 0 10px 24px #0003 }
-dialog::backdrop { background: #0005 }
-article { padding: 24px 20px 16px }
-article h2 { line-height: 36px }
+dialog { position: fixed; inset: auto 0 calc(12px + max(28px, env(safe-area-inset-bottom))); margin: 0 auto; max-width: none; width: min(364px, 100% - 24px); height: 420px; max-height: calc(100dvh - 24px - max(28px, env(safe-area-inset-bottom))); overflow-y: auto; overscroll-behavior: contain; border: none; border-radius: 16px; padding: 0; color: inherit; box-shadow: 0 10px 24px #0003 }
+dialog::backdrop { background: #00000059 }
+article { padding: 20px }
+article h2 { line-height: 44px }
 .photo { display: block; width: 100%; object-fit: cover; aspect-ratio: 390/224; border-radius: 0 }
-article .photo { aspect-ratio: 2; border-radius: 8px; margin: 24px 0 16px }
+article .photo { height: 160px; border-radius: 8px; margin: 20px 0 16px }
 article strong { font-size: 20px }
 article p { margin: 7px 0 }
-article a { justify-content: space-between; padding: 14px 0; margin-top: 12px; border-top: 1px solid #eee }
+article a { justify-content: space-between; padding: 11px 0; margin-top: 12px; border-top: 1px solid #eee }
 .tabs { text-align: center; border-bottom: 1px solid #eee }
 .tabs > * { flex: 1; padding: 17px 0 }
 .tabs b { border-bottom: 2px solid }
@@ -53,4 +62,8 @@ footer { border-top: 1px solid #eee; margin-top: 20px; padding: 16px 0 }
   .thumb { width: 64px; height: 72px }
   .row { gap: 6px }
   .chips button { font-size: 12px }
+}
+@media (max-height: 510px) {
+  .map-page { overflow-y: auto }
+  .results { flex: none; overflow: visible }
 }

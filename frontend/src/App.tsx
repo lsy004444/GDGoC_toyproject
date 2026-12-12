@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState } from 'react'
+﻿import ListingMap from './ListingMap'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useParams } from 'react-router-dom'
 import { findListing, listings, type Listing } from './mocks/listings'
 import './App.css'
@@ -20,29 +21,24 @@ function MapPage() {
   const selected = findListing(selectedId)
   const dialog = useRef<HTMLDialogElement>(null)
 
-  function openPreview(id: string) {
+  const openPreview = useCallback((id: string) => {
     setSelectedId(id)
-    dialog.current?.showModal()
-  }
+  }, [])
+
+  useLayoutEffect(() => {
+    if (selected) dialog.current?.showModal()
+  }, [selected])
 
   return (
-    <main>
+    <main className="map-page">
+      <small className="map-caption">1 메인 · 지도</small>
       <header><Icon name="school" /><h1>성신여대</h1><Icon name="user" /></header>
       <section className="filters">
         <div className="campus"><b>수정캠퍼스</b><span>운정그린캠퍼스</span></div>
         <div className="chips">{['유형', '월세', '보증금', '정렬'].map(label =>
           <button disabled key={label}>{label} ﹀</button>)}</div>
       </section>
-      <section className="map" aria-label="수정캠퍼스 주변 임시 지도">
-        <span>지도 영역 · 수정캠퍼스 주변</span>
-        <b>수정캠퍼스</b>
-        {listings.map(item =>
-          <button key={item.id} style={{ left: item.x + '%', top: item.y + '%' }}
-            onClick={() => openPreview(item.id)}>
-            {item.deposit}/{item.rent}
-          </button>)}
-        <div className="location"><Icon name="pin" /></div>
-      </section>
+      <ListingMap onSelect={openPreview} />
       <section className="results">
         <small>거리순</small>
         <h2>이 지역 매물&nbsp; {listings.length}개</h2>
