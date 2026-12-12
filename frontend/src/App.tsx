@@ -1,7 +1,7 @@
 import FilterSheet from './FilterSheet'
 import { defaultFilters, filterListings, type Filters } from './filters'
 import ResultsSheet from './ResultsSheet'
-import ListingMap from './ListingMap'
+import ListingMap, { type Viewport } from './ListingMap'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
 import { campuses, findListing, listings, type Campus, type Listing } from './mocks/listings'
@@ -26,9 +26,15 @@ function campusPath(id: Campus['id']) {
 function MapPage({ filters, onApply }: { filters: Filters; onApply: (value: Filters) => void }) {
   const [params] = useSearchParams()
   const campus = campuses.find(c => c.id === params.get('campus')) ?? campuses[0]
-  const visibleListings = useMemo(
+  const [viewport, setViewport] = useState<Viewport>()
+  const filteredListings = useMemo(
     () => filterListings(listings, campus.id, filters), [campus, filters],
   )
+  // 지도는 필터 결과 전체를 유지하고 목록만 현재 화면으로 제한한다.
+  const visibleListings = viewport ? filteredListings.filter(item =>
+    item.lat >= viewport.south && item.lat <= viewport.north &&
+    item.lng >= viewport.west && item.lng <= viewport.east,
+  ) : filteredListings
   const [selectedId, setSelectedId] = useState<string>()
   const selected = findListing(selectedId)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -55,7 +61,7 @@ function MapPage({ filters, onApply }: { filters: Filters; onApply: (value: Filt
         </nav>
         <FilterSheet filters={filters} onApply={onApply} />
       </section>
-      <ListingMap campus={campus} listings={visibleListings} onSelect={openPreview} />
+      <ListingMap campus={campus} listings={filteredListings} onViewport={setViewport} onSelect={openPreview} />
       <ResultsSheet key={campus.id} sort={filters.sort} count={visibleListings.length}>
         {visibleListings.map(item =>
           <button className="row" key={item.id} onClick={() => openPreview(item.id)}>

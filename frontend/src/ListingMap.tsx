@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Campus, Listing } from './mocks/listings'
 
+type Point = { getLat(): number; getLng(): number }
+export type Viewport = { south: number; north: number; west: number; east: number }
+
 type PriceOverlay = { setMap(map: object | null): void }
 type Clusterer = {
   addMarkers(overlays: PriceOverlay[]): void
@@ -10,9 +13,14 @@ type Clusterer = {
 
 type KakaoMaps = {
   load: (ready: () => void) => void
+  event: {
+    addListener(target: object, event: 'idle', handler: () => void): void
+    removeListener(target: object, event: 'idle', handler: () => void): void
+  }
   LatLng: new (lat: number, lng: number) => object
   Map: new (element: HTMLElement, options: { center: object; level: number }) => {
     relayout(): void
+    getBounds(): { getSouthWest(): Point; getNorthEast(): Point }
     getCenter(): object
     setCenter(center: object): void
   }
@@ -60,16 +68,18 @@ function loadMaps(key: string) {
 type Props = {
   campus: Campus
   listings: Listing[]
+  onViewport: (viewport: Viewport) => void
   onSelect: (id: string) => void
 }
 
-export default function ListingMap({ campus, listings, onSelect }: Props) {
+export default function ListingMap({ campus, listings, onSelect, onViewport }: Props) {
   const initialCampus = useRef(campus)
   const container = useRef<HTMLDivElement>(null)
   const [instance, setInstance] = useState<{
     maps: KakaoMaps
     map: InstanceType<KakaoMaps['Map']>
     clusterer: Clusterer
+    reportViewport: () => void
   } | null>(null)
 
   useEffect(() => {
@@ -101,6 +111,14 @@ export default function ListingMap({ campus, listings, onSelect }: Props) {
           cursor: 'pointer',
         }],
       })
+      function reportViewport() {
+        if (disposed) return
+        const bounds = map.getBounds()
+        const sw = bounds.getSouthWest()
+        const ne = bounds.getNorthEast()
+        onViewport({ south: sw.getLat(), west: sw.getLng(), north: ne.getLat(), east: ne.getLng() })
+      }
+
       // 카드 표시나 포커스 변경으로는 지도 중심을 다시 계산하지 않는다.
       let width = element.clientWidth
       let height = element.clientHeight
@@ -111,17 +129,21 @@ export default function ListingMap({ campus, listings, onSelect }: Props) {
         const center = map.getCenter()
         map.relayout()
         map.setCenter(center)
+        reportViewport()
       })
       observer.observe(element)
-      setInstance({ maps, map, clusterer })
+      setInstance({ maps, map, clusterer, reportViewport })
     }).catch(cleanup)
     return cleanup
-  }, [])
+  }, [onViewport])
 
   useLayoutEffect(() => {
     if (!instance) return
-    const { maps, map } = instance
+    const { maps, map, reportViewport } = instance
     map.setCenter(new maps.LatLng(campus.lat, campus.lng))
+    reportViewport()
+    maps.event.addListener(map, 'idle', reportViewport)
+    return () => maps.event.removeListener(map, 'idle', reportViewport)
   }, [instance, campus])
 
   useLayoutEffect(() => {

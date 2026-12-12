@@ -57,7 +57,7 @@ export default function ResultsSheet({ count, sort, children }: { count: number;
           }} />
         <small>{sort}</small>
         <h2>이 지역 매물&nbsp; {count}개</h2>
-        <small>{count ? '학교 근처, 선배들이 직접 공유한 방' : '조건에 맞는 매물이 없어요. 필터를 변경해 보세요.'}</small>
+        <small>{count ? '학교 근처, 선배들이 직접 공유한 방' : '매물이 없어요. 지도나 필터를 조정해 보세요.'}</small>
       </div>
       <div className="sheet-list" inert={mode === 'collapsed'}>{children}</div>
     </section>
