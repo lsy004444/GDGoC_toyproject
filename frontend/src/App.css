@@ -139,3 +139,9 @@ footer { border-top: 1px solid #eee; margin-top: 20px; padding: 16px 0 }
   .row { gap: 6px }
   .chips button { font-size: 12px }
 }
+
+.detail-photos { display: flex; overflow-x: auto; scroll-snap-type: x mandatory }
+.detail-photos .photo { flex: 0 0 100%; min-width: 0; scroll-snap-align: start }
+.contact-bar .edit-link { display: grid; place-items: center; background: white; color: #7556a3; border: 1px solid currentColor }
+.info, .row, .listing-preview { overflow-wrap: anywhere }
+.create-page .save-errors { color: #b62535; font-size: 14px; line-height: 1.6 }

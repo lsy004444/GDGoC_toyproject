@@ -28,8 +28,17 @@ export const listings = [
     description: '운정그린캠퍼스 정문에서 도보 5분 거리예요. 큰길에서 한 블록 들어간 조용한 방이에요.',
   },
 ] satisfies { campusId: Campus['id']; [key: string]: unknown }[]
-export type Listing = typeof listings[number]
 
-export function findListing(id?: string) {
-  return listings.find(listing => listing.id === id)
+export type Listing = Omit<typeof listings[number], 'warning' | 'openChatUrl'> & {
+  warning: boolean
+  openChatUrl?: string
+  userData?: {
+    owner: string
+    photos: string[]
+    address: string
+    moveIn: string
+    immediate: boolean
+    endDate: string
+    memo: string
+  }
 }

@@ -1,4 +1,5 @@
 import FilterSheet from './FilterSheet'
+import { loadListings, ownerId } from './mocks/listingStore'
 import ListingCreate from './ListingCreate'
 import { Login, Signup, SignupComplete } from './AuthScreens'
 import { defaultFilters, filterListings, type Filters } from './filters'
@@ -8,7 +9,7 @@ import ResultsSheet from './ResultsSheet'
 import ListingMap, { type Viewport } from './ListingMap'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
-import { campuses, findListing, listings, type Campus, type Listing } from './mocks/listings'
+import { campuses, listings, type Campus, type Listing } from './mocks/listings'
 import './App.css'
 
 function Icon({ name }: { name: string }) {
@@ -27,12 +28,12 @@ function campusPath(id: Campus['id']) {
   return id === 'sujeong' ? '/' : '/?campus=' + id
 }
 
-function MapPage({ filters, onApply }: { filters: Filters; onApply: (value: Filters) => void }) {
+function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters: Filters; onApply: (value: Filters) => void }) {
   const [params] = useSearchParams()
   const campus = campuses.find(c => c.id === params.get('campus')) ?? campuses[0]
   const [viewport, setViewport] = useState<Viewport>()
   const filteredListings = useMemo(
-    () => filterListings(listings, campus.id, filters), [campus, filters],
+    () => filterListings(listings, campus.id, filters), [campus, filters, listings],
   )
   // 지도는 필터 결과 전체를 유지하고 목록만 현재 화면으로 제한한다.
   const visibleListings = viewport ? filteredListings.filter(item =>
@@ -40,7 +41,7 @@ function MapPage({ filters, onApply }: { filters: Filters; onApply: (value: Filt
     item.lng >= viewport.west && item.lng <= viewport.east,
   ) : filteredListings
   const [selectedId, setSelectedId] = useState<string>()
-  const selected = findListing(selectedId)
+  const selected = filteredListings.find(item => item.id === selectedId)
   const dialog = useRef<HTMLDialogElement>(null)
 
   const openPreview = useCallback((id: string) => {
@@ -133,20 +134,23 @@ function ListingContact({ url }: { url?: string }) {
   </>
 }
 
-function ListingDetail() {
+function ListingDetail({ items }: { items: Listing[] }) {
   const [account, setAccount] = useState(readAccount)
   const { listingId } = useParams()
   const [params, setParams] = useSearchParams()
   const reviewing = params.get('tab') === 'reviews'
   useEffect(() => { window.scrollTo(0, 0) }, [listingId])
-  const item = findListing(listingId)
+  const item = items.find(row => row.id === listingId)
   if (!item) return <main className="info">매물을 찾을 수 없습니다. <Link to="/">지도로 돌아가기</Link></main>
 
   return (
     <main className="listing-detail">
       <header><Link aria-label="지도로 돌아가기" to={campusPath(item.campusId)}><Icon name="back" /></Link>
         <h1>매물 상세</h1><Icon name="heart" /><Icon name="more" /></header>
-      <img className="photo" src={item.photo} alt={item.title} />
+      <div className="detail-photos">
+        {(item.userData?.photos ?? [item.photo]).map((src, i) =>
+          <img key={i} className="photo" src={src} alt={item.title + ' 사진 ' + (i + 1)} />)}
+      </div>
       <div className="tabs">
         <button aria-pressed={!reviewing} onClick={() => setParams({}, { replace: true })}>매물 정보</button>
         <button aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
@@ -158,7 +162,8 @@ function ListingDetail() {
         <span className="type">{item.type}</span>{item.warning && <Warning />}
         <h2>{item.title}</h2>
         <Price item={item} detail />
-        <p>입주 가능일　협의</p>
+        <p>입주 가능일　{item.userData?.immediate ? '즉시 입주' : item.userData?.moveIn || '협의'}</p>
+        {item.userData?.endDate && <p>종료일　{item.userData.endDate}</p>}
         <p><Icon name="pin" /> {campuses.find(c => c.id === item.campusId)?.name} 정문까지 도보 약 {item.minutes}분</p>
         {item.campusId === 'sujeong' && <div className="area" />}
         {item.campusId === 'sujeong' && <small>개인정보 보호를 위해 대략적인 위치만 표시해요.</small>}
@@ -166,21 +171,41 @@ function ListingDetail() {
         <p>{item.description}</p>
         <footer><Icon name="user" /> 성신자취생　<small>학교 메일 인증 완료</small></footer>
       </section>}
-      <ListingContact key={item.id} url={item.openChatUrl} />
+      {item.userData?.owner === ownerId()
+        ? <div className="contact-bar"><Link className="contact edit-link" to={'/listings/' + item.id + '/edit'}>수정하기</Link></div>
+        : <ListingContact key={item.id} url={item.openChatUrl} />}
     </main>
   )
 }
 
 export default function App() {
   const [filters, setFilters] = useState(defaultFilters)
+  const [items, setItems] = useState<Listing[]>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let active = true
+    loadListings().then(saved => {
+      if (active) setItems([...saved, ...listings])
+    }).catch(() => {
+      if (active) setFailed(true)
+    })
+    return () => { active = false }
+  }, [])
+  if (failed) return <p role="alert">매물을 불러올 수 없어요. 브라우저의 저장 공간 설정을 확인하고 새로고침해주세요.</p>
+  if (!items) return <p role="status">매물을 불러오는 중이에요.</p>
+  function onSaved(item: Listing) {
+    setItems(current => [item, ...(current ?? []).filter(other => other.id !== item.id)])
+    setFilters(defaultFilters)
+  }
   return <BrowserRouter>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/signup/complete" element={<SignupComplete />} />
-      <Route path="/" element={<MapPage filters={filters} onApply={setFilters} />} />
-      <Route path="/listings/new" element={<ListingCreate />} />
-      <Route path="/listings/:listingId" element={<ListingDetail />} />
+      <Route path="/" element={<MapPage listings={items} filters={filters} onApply={setFilters} />} />
+      <Route path="/listings/new" element={<ListingCreate items={items} onSaved={onSaved} />} />
+      <Route path="/listings/:listingId/edit" element={<ListingCreate items={items} onSaved={onSaved} />} />
+      <Route path="/listings/:listingId" element={<ListingDetail items={items} />} />
     </Routes>
   </BrowserRouter>
 }

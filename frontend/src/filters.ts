@@ -19,8 +19,8 @@ export function filterListings(items: Listing[], campus: Campus['id'], filters: 
   return items.filter(item =>
     item.campusId === campus &&
     (!types.length || types.includes(item.type)) &&
-    item.rent >= rent[0] && item.rent <= rent[1] &&
-    item.deposit >= deposit[0] && item.deposit <= deposit[1],
+    item.rent >= rent[0] && (rent[1] === defaultFilters.rent[1] || item.rent <= rent[1]) &&
+    item.deposit >= deposit[0] && (deposit[1] === defaultFilters.deposit[1] || item.deposit <= deposit[1]),
   ).sort((a, b) => {
     if (sort === '최신순') return b.postedAt.localeCompare(a.postedAt)
     if (sort === '가격순') return a.rent - b.rent || a.deposit - b.deposit

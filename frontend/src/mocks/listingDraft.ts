@@ -21,8 +21,8 @@ export function mockDraft(memo: string) {
   }
   if (deposit) fields.deposit = deposit
   if (rent) fields.rent = rent
-  if (date && +date[2] >= 1 && +date[2] <= 12) {
-    fields.moveIn = (date[1] ?? new Date().getFullYear()) + '년 ' + Number(date[2]) + '월부터'
+  if (date?.[1] && +date[2] >= 1 && +date[2] <= 12) {
+    fields.moveIn = date[1] + '년 ' + Number(date[2]) + '월부터'
   }
   const type = memo.includes('룸메') ? '룸메' : memo.includes('양도') ? '양도' : undefined
   return { fields, tags, type }
