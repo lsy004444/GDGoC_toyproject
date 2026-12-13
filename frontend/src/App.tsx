@@ -1,4 +1,5 @@
 import FilterSheet from './FilterSheet'
+import { Login, Signup, SignupComplete } from './AuthScreens'
 import { defaultFilters, filterListings, type Filters } from './filters'
 import Reviews from './Reviews'
 import { readAccount, reviews } from './mocks/reviews'
@@ -52,7 +53,7 @@ function MapPage({ filters, onApply }: { filters: Filters; onApply: (value: Filt
   return (
     <main className="map-page">
       <small className="map-caption">1 메인 · 지도</small>
-      <header><Icon name="school" /><h1>성신여대</h1><Icon name="user" /></header>
+      <header><Icon name="school" /><h1>성신여대</h1><Link to="/login" aria-label="로그인"><Icon name="user" /></Link></header>
       <section className="filters">
         <nav className="campus" aria-label="캠퍼스 선택">
           {campuses.map(option =>
@@ -170,6 +171,9 @@ export default function App() {
   const [filters, setFilters] = useState(defaultFilters)
   return <BrowserRouter>
     <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<Signup />} />
+      <Route path="/signup/complete" element={<SignupComplete />} />
       <Route path="/" element={<MapPage filters={filters} onApply={setFilters} />} />
       <Route path="/listings/:listingId" element={<ListingDetail />} />
     </Routes>

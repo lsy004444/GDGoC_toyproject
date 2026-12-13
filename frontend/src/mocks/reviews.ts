@@ -1,3 +1,5 @@
+import { activeEmail } from './auth'
+
 export const criteria = ['방음', '벌레', '채광', '수압', '집주인']
 
 type Review = { period: string; rating: number; text: string }
@@ -31,7 +33,10 @@ export const reviews: Partial<Record<string, ReviewGroup>> = {
 }
 
 export const unlockCost = 50
-const storageKey = 'daebang.test-account.v1'
+function storageKey() {
+  const email = activeEmail()
+  return email ? 'daebang.mock-account.' + email : 'daebang.test-account.v1'
+}
 export const reviewReward = 200
 export type WrittenReview = { scores: number[]; text: string; period: string }
 export type Account = {
@@ -41,7 +46,7 @@ export type Account = {
 }
 
 export function readAccount(): Account {
-  const saved = localStorage.getItem(storageKey)
+  const saved = localStorage.getItem(storageKey())
   return { points: 100, unlocked: [], written: {}, ...(saved ? JSON.parse(saved) : {}) }
 }
 
@@ -54,7 +59,7 @@ export function submitReview(id: string, review: WrittenReview): Account {
     points: account.points + reviewReward,
     written: { ...account.written, [id]: review },
   }
-  localStorage.setItem(storageKey, JSON.stringify(updated))
+  localStorage.setItem(storageKey(), JSON.stringify(updated))
   return updated
 }
 
@@ -64,6 +69,6 @@ export function unlockReviews(id: string): Account {
     return account
   }
   const updated = { ...account, points: account.points - unlockCost, unlocked: [...account.unlocked, id] }
-  localStorage.setItem(storageKey, JSON.stringify(updated))
+  localStorage.setItem(storageKey(), JSON.stringify(updated))
   return updated
 }
