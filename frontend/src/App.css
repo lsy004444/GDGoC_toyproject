@@ -72,6 +72,12 @@ strong { font-size: 18px }
 .warning { margin-left: 6px; border: none; padding: 3px 0; width: 70px; text-align: center; background: url('/figma/warning.svg') center no-repeat; color: #886400; font-weight: bold }
 dialog { position: fixed; inset: auto 0 calc(12px + max(28px, env(safe-area-inset-bottom))); margin: 0 auto; max-width: none; width: min(364px, 100% - 24px); height: 420px; max-height: calc(100dvh - 24px - max(28px, env(safe-area-inset-bottom))); overflow-y: auto; overscroll-behavior: contain; border: none; border-radius: 16px; padding: 0; color: inherit; box-shadow: 0 10px 24px #0003 }
 dialog::backdrop { background: #00000059 }
+.listing-preview {
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100dvh - 24px);
+}
 article { padding: 20px }
 article h2 { line-height: 44px }
 .photo { display: block; width: 100%; object-fit: cover; aspect-ratio: 390/224; border-radius: 0 }

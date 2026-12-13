@@ -76,7 +76,7 @@ function MapPage({ filters, onApply }: { filters: Filters; onApply: (value: Filt
             <Icon name="next" />
           </button>)}
       </ResultsSheet>
-      <dialog ref={dialog} aria-label="매물 미리보기" onClose={() => setSelectedId(undefined)}
+      <dialog className="listing-preview" ref={dialog} aria-label="매물 미리보기" onClose={() => setSelectedId(undefined)}
         onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
         {selected && <article>
           <button aria-label="닫기" onClick={() => dialog.current?.close()}><Icon name="close" /></button>

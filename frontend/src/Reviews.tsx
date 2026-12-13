@@ -32,7 +32,6 @@ export default function Reviews({ id, account, setAccount }: Props) {
   return <section className="reviews">
     <div className="review-heading">
       <h2>직접 살아본 수정이의 이야기</h2>
-      <output aria-label="보유 포인트">{account.points}P</output>
     </div>
     {mine && <div className="review-card own-review">
       {saved && <p role="status">후기가 등록되어 {reviewReward}P가 적립됐어요.</p>}
