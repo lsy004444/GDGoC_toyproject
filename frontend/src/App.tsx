@@ -1,5 +1,7 @@
 import FilterSheet from './FilterSheet'
 import { loadListings, ownerId } from './mocks/listingStore'
+import { activeEmail } from './mocks/auth'
+import MyPage from './MyPage'
 import ListingCreate from './ListingCreate'
 import { Login, Signup, SignupComplete } from './AuthScreens'
 import { defaultFilters, filterListings, type Filters } from './filters'
@@ -30,6 +32,7 @@ function campusPath(id: Campus['id']) {
 
 function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters: Filters; onApply: (value: Filters) => void }) {
   const [params] = useSearchParams()
+  const loggedIn = !!activeEmail()
   const campus = campuses.find(c => c.id === params.get('campus')) ?? campuses[0]
   const [viewport, setViewport] = useState<Viewport>()
   const filteredListings = useMemo(
@@ -55,7 +58,7 @@ function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters:
   return (
     <main className="map-page">
       <small className="map-caption">1 메인 · 지도</small>
-      <header><Icon name="school" /><h1>성신여대</h1><Link to="/login" aria-label="로그인"><Icon name="user" /></Link></header>
+      <header><Icon name="school" /><h1>성신여대</h1><Link to={loggedIn ? "/me" : "/login"} aria-label={loggedIn ? "마이페이지" : "로그인"}><Icon name="user" /></Link></header>
       <section className="filters">
         <nav className="campus" aria-label="캠퍼스 선택">
           {campuses.map(option =>
@@ -199,6 +202,8 @@ export default function App() {
   }
   return <BrowserRouter>
     <Routes>
+      <Route path="/me" element={<MyPage items={items} />} />
+      <Route path="/me/edit" element={<MyPage items={items} editing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/signup/complete" element={<SignupComplete />} />

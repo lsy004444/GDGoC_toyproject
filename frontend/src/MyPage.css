@@ -1,0 +1,37 @@
+﻿.my-page { display: flex; flex-direction: column; padding-bottom: max(14px, env(safe-area-inset-bottom)) }
+.my-page header h1 { padding-right: 44px }
+.my-profile, .my-item { display: grid; align-items: center; gap: 12px; grid-template-columns: auto minmax(0, 1fr) auto }
+.my-profile { margin: 20px; overflow-wrap: anywhere }
+.my-profile img { width: 56px; height: 56px; object-fit: cover; border-radius: 50% }
+.my-profile h2 { font-size: 16px }
+.my-profile small { display: block; margin-top: 2px }
+.my-profile a, .my-page form button, .my-logout { border: 1px solid #aa98c6; border-radius: 8px; min-height: 44px; font-weight: 500 }
+.my-profile a { padding: 11px 16px; line-height: 20px }
+.my-points { display: flex; align-items: center; justify-content: space-between; padding: 0 20px; height: 74px; margin: 0 20px 16px; background: #fafafa; border: 1px solid #aa98c6; border-radius: 12px }
+.my-points b { font-size: 24px }
+.my-points span { font-size: 14px }
+.my-page nav { display: flex; border-bottom: 1px solid #e5e5e5 }
+.my-page nav a { flex: 1; text-align: center; line-height: 50px }
+.my-page nav [aria-current] { border-bottom: 2px solid; font-weight: bold }
+.my-activity { flex: 1; margin: 0 20px 40px }
+.my-activity p { text-align: center; padding: 40px 0; color: #525252 }
+.my-item { padding: 16px 0; align-items: start; border-bottom: 1px solid #e5e5e5 }
+.my-item .thumb { width: 86px; height: 86px; object-fit: cover }
+.my-item > img:last-child { align-self: center }
+.my-item strong { font-size: 18px }
+.my-item > span { display: grid; gap: 5px; overflow-wrap: anywhere }
+.my-badge { justify-self: start; font-size: 12px; line-height: 16px; padding: 0 8px; border-radius: 4px; background: #aa98c6 }
+.my-logout { margin: 0 20px }
+.my-page form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 20px }
+.my-name { display: flex; gap: 8px }
+.my-name input { min-width: 0; flex: 1; height: 48px; font: inherit; border-radius: 8px; padding: 12px; border: 1px solid #e5e5e5 }
+.my-name button { width: 90px; border-width: 2px }
+.my-page form [role=alert] { color: #b62535 }
+.my-page .campus button { border: 0; min-height: 0 }
+.my-page .campus [aria-pressed=true] { font-weight: bold; background: #aa98c6; border-radius: 6px }
+.my-page form .my-save { color: white; background: #7455a0 }
+@media (max-width: 360px) {
+  .my-profile { gap: 8px }
+  .my-profile a { padding-inline: 8px }
+  .my-item { gap: 8px }
+}

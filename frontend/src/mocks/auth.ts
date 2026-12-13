@@ -41,3 +41,20 @@ export function login(email: string, keep: boolean) {
 export function activeEmail() {
   return sessionStorage.getItem(sessionKey) ?? localStorage.getItem(sessionKey)
 }
+
+export function readProfile(email: string): Profile {
+  return profiles()[email] ?? { nickname: email.split('@')[0], campus: 'sujeong' }
+}
+
+export function saveProfile(email: string, profile: Profile) {
+  if (activeEmail() !== email) return '다시 로그인해 주세요.'
+  if (profile.nickname !== readProfile(email).nickname && nicknameTaken(profile.nickname)) {
+    return '이미 사용 중인 닉네임이에요.'
+  }
+  localStorage.setItem(profilesKey, JSON.stringify({ ...profiles(), [email]: profile }))
+}
+
+export function logout() {
+  localStorage.removeItem(sessionKey)
+  sessionStorage.removeItem(sessionKey)
+}
