@@ -1,17 +1,27 @@
 import { useRef, useState } from 'react'
-import { criteria, readAccount, reviews, unlockCost, unlockReviews } from './mocks/reviews'
+import { criteria, reviews, reviewReward, unlockCost, unlockReviews, type Account } from './mocks/reviews'
+import ReviewForm from './ReviewForm'
 import './Reviews.css'
 
-export default function Reviews({ id }: { id: string }) {
+type Props = { id: string; account: Account; setAccount: (value: Account) => void }
+
+export default function Reviews({ id, account, setAccount }: Props) {
   const group = reviews[id]
-  const [account, setAccount] = useState(readAccount)
+  const mine = account.written[id]
+  const [writing, setWriting] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const count = group?.comments.length ?? 0
+  const scores = criteria.map((_, i) => {
+    const total = (group?.scores[i] ?? 0) * count + (mine?.scores[i] ?? 0)
+    return total / Math.max(1, count + Number(!!mine))
+  })
   const [selected, setSelected] = useState([0, 1])
   const [showAll, setShowAll] = useState(false)
   const confirm = useRef<HTMLDialogElement>(null)
   const unlocked = account.unlocked.includes(id)
   const insufficient = account.points < unlockCost
-  const match = group && selected.length
-    ? Math.round(selected.reduce((sum, i) => sum + group.scores[i], 0) * 20 / selected.length)
+  const match = selected.length
+    ? Math.round(selected.reduce((sum, i) => sum + scores[i], 0) * 20 / selected.length)
     : 0
 
   function approve() {
@@ -24,10 +34,16 @@ export default function Reviews({ id }: { id: string }) {
       <h2>직접 살아본 수정이의 이야기</h2>
       <output aria-label="보유 포인트">{account.points}P</output>
     </div>
-    {!group?.comments.length ? (
+    {mine && <div className="review-card own-review">
+      {saved && <p role="status">후기가 등록되어 {reviewReward}P가 적립됐어요.</p>}
+      <b>내 후기</b> · <small>{mine.period} 거주</small>
+      <p>{mine.text}</p>
+      <small>{criteria.map((label, i) => label + ' ' + mine.scores[i]).join(' · ')}</small>
+    </div>}
+    {!count && !mine ? (
       <div className="review-gate">
         아직 등록된 후기가 없어요
-        <button className="review-primary" disabled>첫 후기 쓰고 200P 받기</button>
+        <button className="review-primary" onClick={() => setWriting(true)}>첫 후기 쓰고 {reviewReward}P 받기</button>
       </div>
     ) : <>
       나한테 중요한 기준 (여러 개 선택)
@@ -43,21 +59,21 @@ export default function Reviews({ id }: { id: string }) {
       {selected.length > 0 && <div className="review-match">
         <strong>{match}%</strong>내 기준 적합도
         <progress value={match} max={100} />
-        <small>{selected.map(i => criteria[i] + ' ' + group.scores[i].toFixed(1)).join(' · ')} (별점으로 계산)</small>
+        <small>{selected.map(i => criteria[i] + ' ' + scores[i].toFixed(1)).join(' · ')} (별점으로 계산)</small>
       </div>}
       <div className="review-scores">
-        {group.scores.map((score, i) => <div key={i}>{criteria[i]}
-          <span aria-hidden="true">{'★'.repeat(score)}{'☆'.repeat(5 - score)}</span>
+        {scores.map((score, i) => <div key={i}>{criteria[i]}
+          <span aria-hidden="true">{'★'.repeat(Math.round(score))}{'☆'.repeat(5 - Math.round(score))}</span>
           {score.toFixed(1)}
         </div>)}
       </div>
-      {unlocked ? <>
+      {group && (unlocked ? <>
         <div className="review-summary">
           <h3>후기 요약</h3>
           {criteria.map((label, i) => (!selected.length || selected.includes(i)) &&
             <p key={label}><b>{label}</b> · {group.summary[i]}</p>)}
         </div>
-        <h3>실거주 후기 {group.comments.length}</h3>
+        <h3>{mine ? '다른 실거주 후기' : '실거주 후기'} {group.comments.length}</h3>
         {group.comments.slice(0, showAll ? undefined : 2).map(comment =>
           <div className="review-card" key={comment.period}>
             <small>익명 수정이 · {comment.period} 거주 · ★ {comment.rating.toFixed(1)}</small>
@@ -68,7 +84,7 @@ export default function Reviews({ id }: { id: string }) {
         </button>}
       </> : <div className="review-gate">
         <img src="/figma/review-lock.svg" alt="" />
-        실거주 후기가 잠겨있어요
+        {mine ? '다른 실거주 후기가 잠겨있어요' : '실거주 후기가 잠겨있어요'}
         {group.noiseWarnings > 0 && <small>⚠ 방음 주의 후기 {group.noiseWarnings}건이 있어요</small>}
         {insufficient && <p role="alert">포인트가 부족해요. 열람하려면 {unlockCost - account.points}P가 더 필요해요.</p>}
         <button className="review-primary" disabled={insufficient}
@@ -87,8 +103,14 @@ export default function Reviews({ id }: { id: string }) {
             <button className="review-primary" onClick={approve}>열람하기</button>
           </div>
         </dialog>
-      </div>}
+      </div>)}
     </>}
-    <button className="review-write" disabled>후기 작성</button>
+    {!mine && <button className="review-write" onClick={() => setWriting(true)}>후기 작성</button>}
+    {writing && <ReviewForm id={id} onClose={() => setWriting(false)} onSaved={updated => {
+      setAccount(updated)
+      setWriting(false)
+      setSaved(true)
+      requestAnimationFrame(() => document.querySelector('.review-heading')?.scrollIntoView({ block: 'center' }))
+    }} />}
   </section>
 }

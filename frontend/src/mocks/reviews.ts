@@ -32,12 +32,30 @@ export const reviews: Partial<Record<string, ReviewGroup>> = {
 
 export const unlockCost = 50
 const storageKey = 'daebang.test-account.v1'
-type Account = { points: number; unlocked: string[] }
+export const reviewReward = 200
+export type WrittenReview = { scores: number[]; text: string; period: string }
+export type Account = {
+  points: number
+  unlocked: string[]
+  written: Partial<Record<string, WrittenReview>>
+}
 
 export function readAccount(): Account {
   const saved = localStorage.getItem(storageKey)
-  if (saved) return JSON.parse(saved)
-  return { points: 100, unlocked: [] }
+  return { points: 100, unlocked: [], written: {}, ...(saved ? JSON.parse(saved) : {}) }
+}
+
+export function submitReview(id: string, review: WrittenReview): Account {
+  // 같은 계정과 매물의 중복 제출을 저장 직전에 다시 확인한다.
+  const account = readAccount()
+  if (account.written[id]) return account
+  const updated = {
+    ...account,
+    points: account.points + reviewReward,
+    written: { ...account.written, [id]: review },
+  }
+  localStorage.setItem(storageKey, JSON.stringify(updated))
+  return updated
 }
 
 export function unlockReviews(id: string): Account {
@@ -45,7 +63,7 @@ export function unlockReviews(id: string): Account {
   if (!reviews[id]?.comments.length || account.unlocked.includes(id) || account.points < unlockCost) {
     return account
   }
-  const updated = { points: account.points - unlockCost, unlocked: [...account.unlocked, id] }
+  const updated = { ...account, points: account.points - unlockCost, unlocked: [...account.unlocked, id] }
   localStorage.setItem(storageKey, JSON.stringify(updated))
   return updated
 }

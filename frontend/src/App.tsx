@@ -1,7 +1,7 @@
 import FilterSheet from './FilterSheet'
 import { defaultFilters, filterListings, type Filters } from './filters'
 import Reviews from './Reviews'
-import { reviews } from './mocks/reviews'
+import { readAccount, reviews } from './mocks/reviews'
 import ResultsSheet from './ResultsSheet'
 import ListingMap, { type Viewport } from './ListingMap'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -93,6 +93,7 @@ function MapPage({ filters, onApply }: { filters: Filters; onApply: (value: Filt
 }
 
 function ListingDetail() {
+  const [account, setAccount] = useState(readAccount)
   const { listingId } = useParams()
   const [params, setParams] = useSearchParams()
   const reviewing = params.get('tab') === 'reviews'
@@ -108,10 +109,10 @@ function ListingDetail() {
       <div className="tabs">
         <button aria-pressed={!reviewing} onClick={() => setParams({}, { replace: true })}>매물 정보</button>
         <button aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
-          실거주 후기 ({reviews[item.id]?.comments.length ?? 0})
+          실거주 후기 ({(reviews[item.id]?.comments.length ?? 0) + Number(!!account.written[item.id])})
         </button>
       </div>
-      {reviewing ? <Reviews key={item.id} id={item.id} /> :
+      {reviewing ? <Reviews key={item.id} id={item.id} account={account} setAccount={setAccount} /> :
       <section className="info">
         <span className="type">{item.type}</span>{item.warning && <Warning />}
         <h2>{item.title}</h2>
