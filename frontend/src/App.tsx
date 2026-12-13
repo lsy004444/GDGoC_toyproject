@@ -1,5 +1,7 @@
 import FilterSheet from './FilterSheet'
 import { defaultFilters, filterListings, type Filters } from './filters'
+import Reviews from './Reviews'
+import { reviews } from './mocks/reviews'
 import ResultsSheet from './ResultsSheet'
 import ListingMap, { type Viewport } from './ListingMap'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -92,6 +94,8 @@ function MapPage({ filters, onApply }: { filters: Filters; onApply: (value: Filt
 
 function ListingDetail() {
   const { listingId } = useParams()
+  const [params, setParams] = useSearchParams()
+  const reviewing = params.get('tab') === 'reviews'
   useEffect(() => { window.scrollTo(0, 0) }, [listingId])
   const item = findListing(listingId)
   if (!item) return <main className="info">매물을 찾을 수 없습니다. <Link to="/">지도로 돌아가기</Link></main>
@@ -101,7 +105,13 @@ function ListingDetail() {
       <header><Link aria-label="지도로 돌아가기" to={campusPath(item.campusId)}><Icon name="back" /></Link>
         <h1>매물 상세</h1><Icon name="heart" /><Icon name="more" /></header>
       <img className="photo" src={item.photo} alt={item.title} />
-      <div className="tabs"><b>매물 정보</b><button disabled>실거주 후기</button></div>
+      <div className="tabs">
+        <button aria-pressed={!reviewing} onClick={() => setParams({}, { replace: true })}>매물 정보</button>
+        <button aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
+          실거주 후기 ({reviews[item.id]?.comments.length ?? 0})
+        </button>
+      </div>
+      {reviewing ? <Reviews key={item.id} id={item.id} /> :
       <section className="info">
         <span className="type">{item.type}</span>{item.warning && <Warning />}
         <h2>{item.title}</h2>
@@ -113,7 +123,7 @@ function ListingDetail() {
         <p>{item.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</p>
         <p>{item.description}</p>
         <footer><Icon name="user" /> 성신자취생　<small>학교 메일 인증 완료</small></footer>
-      </section>
+      </section>}
       <button className="contact" disabled>작성자에게 연락하기</button>
     </main>
   )

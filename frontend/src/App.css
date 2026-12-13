@@ -81,7 +81,7 @@ article p { margin: 7px 0 }
 article a { justify-content: space-between; padding: 11px 0; margin-top: 12px; border-top: 1px solid #eee }
 .tabs { text-align: center; border-bottom: 1px solid #eee }
 .tabs > * { flex: 1; padding: 17px 0 }
-.tabs b { border-bottom: 2px solid }
+.tabs [aria-pressed=true] { font-weight: bold; border-bottom: 2px solid }
 .info { padding: 20px; line-height: 1.9 }
 .info strong { display: block; font-size: 23px; margin: 10px 0 }
 .info p { margin: 6px 0 }
