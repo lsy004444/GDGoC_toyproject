@@ -89,7 +89,45 @@ article a { justify-content: space-between; padding: 11px 0; margin-top: 12px; b
 .area::before { content: ''; width: 98px; height: 98px; border-radius: 50%; border: 1px solid #7455a0; background: #7455a033 }
 .tag { background: #f5f5f5; margin: 10px 8px 10px 0; padding: 6px 12px; font-size: 12px }
 footer { border-top: 1px solid #eee; margin-top: 20px; padding: 16px 0 }
-.contact { display: block; width: calc(100% - 32px); background: #7455a0; color: white; margin: auto; padding: 12px; border-radius: 8px }
+.listing-detail { --bar-height: calc(81px + env(safe-area-inset-bottom)); padding-bottom: var(--bar-height) }
+.contact-bar {
+  position: fixed;
+  inset: auto 0 0;
+  max-width: 390px;
+  margin: auto;
+  padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
+  background: white;
+  border-top: 1px solid #e5e5e5;
+}
+.contact-bar .contact, .contact-actions a {
+  background: #7455a0;
+  color: white;
+  width: 100%;
+  height: 44px;
+  border-radius: 8px;
+}
+.contact-bar .contact:hover, .contact-actions a:hover { color: white; background: #624489 }
+.contact-dialog {
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100dvh - 2 * var(--bar-height) - 16px);
+}
+.contact-panel { padding: 20px; word-break: keep-all }
+.contact-panel:has(ul) { min-height: 340px }
+.contact-heading, .contact-actions, .contact-panel li { display: flex; gap: 12px }
+.contact-heading { align-items: center; justify-content: space-between }
+.contact-heading button { width: 44px; height: 44px }
+.contact-panel ul { padding: 0; margin: 44px 0 24px; list-style: none }
+.contact-panel li { align-items: flex-start; line-height: 24px; word-break: normal }
+.contact-panel li + li { margin-top: 16px }
+.contact-panel li img { margin-top: 2px; flex: none }
+.contact-panel p { margin: 24px 0; text-align: center }
+.contact-actions > * { flex: 1; display: grid; place-items: center; min-height: 44px; border-radius: 8px }
+.contact-actions button { border: 1px solid #d4d4d4 }
+@media (max-height: 500px) {
+  .contact-dialog { bottom: var(--bar-height); max-height: calc(100dvh - var(--bar-height) - 16px) }
+}
 @media (max-width: 360px) {
   .thumb { width: 64px; height: 72px }
   .row { gap: 6px }

@@ -92,6 +92,42 @@ function MapPage({ filters, onApply }: { filters: Filters; onApply: (value: Filt
   )
 }
 
+const contactNotes = [
+  '이 서비스는 매물 정보와 후기 공유만 제공해요',
+  '방은 꼭 직접 확인하고, 계약은 공인중개사(부동산)를 통해 진행하세요',
+  '계약 전 입금·선입금 요청은 거절하세요',
+]
+
+function ListingContact({ url }: { url?: string }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const close = () => dialog.current?.close()
+
+  return <>
+    <div className="contact-bar">
+      <button className="contact" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+        작성자에게 연락하기
+      </button>
+    </div>
+    <dialog className="contact-dialog" ref={dialog} aria-labelledby="contact-title"
+      onClick={event => { if (event.target === event.currentTarget) close() }}>
+      <div className="contact-panel">
+        <div className="contact-heading">
+          <h2 id="contact-title">작성자에게 연락하기</h2>
+          <button aria-label="닫기" onClick={close}><Icon name="contact-close" /></button>
+        </div>
+        {url ? <ul>
+          {contactNotes.map((note, i) =>
+            <li key={note}><Icon name={`contact-check${i + 1}`} />{note}</li>)}
+        </ul> : <p>작성자가 등록한 연락 정보가 없어요.</p>}
+        <div className="contact-actions">
+          <button onClick={close}>{url ? '취소' : '확인'}</button>
+          {url && <a href={url} target="_blank" rel="noopener noreferrer" onClick={close}>오픈채팅 열기</a>}
+        </div>
+      </div>
+    </dialog>
+  </>
+}
+
 function ListingDetail() {
   const [account, setAccount] = useState(readAccount)
   const { listingId } = useParams()
@@ -102,7 +138,7 @@ function ListingDetail() {
   if (!item) return <main className="info">매물을 찾을 수 없습니다. <Link to="/">지도로 돌아가기</Link></main>
 
   return (
-    <main>
+    <main className="listing-detail">
       <header><Link aria-label="지도로 돌아가기" to={campusPath(item.campusId)}><Icon name="back" /></Link>
         <h1>매물 상세</h1><Icon name="heart" /><Icon name="more" /></header>
       <img className="photo" src={item.photo} alt={item.title} />
@@ -125,7 +161,7 @@ function ListingDetail() {
         <p>{item.description}</p>
         <footer><Icon name="user" /> 성신자취생　<small>학교 메일 인증 완료</small></footer>
       </section>}
-      <button className="contact" disabled>작성자에게 연락하기</button>
+      <ListingContact key={item.id} url={item.openChatUrl} />
     </main>
   )
 }
