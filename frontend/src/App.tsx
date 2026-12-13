@@ -1,4 +1,5 @@
 import FilterSheet from './FilterSheet'
+import ListingCreate from './ListingCreate'
 import { Login, Signup, SignupComplete } from './AuthScreens'
 import { defaultFilters, filterListings, type Filters } from './filters'
 import Reviews from './Reviews'
@@ -77,6 +78,9 @@ function MapPage({ filters, onApply }: { filters: Filters; onApply: (value: Filt
             <Icon name="next" />
           </button>)}
       </ResultsSheet>
+      <Link className="create-link" to={'/listings/new?campus=' + campus.id}>
+        <Icon name="plus" /> 등록
+      </Link>
       <dialog className="listing-preview" ref={dialog} aria-label="매물 미리보기" onClose={() => setSelectedId(undefined)}
         onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
         {selected && <article>
@@ -175,6 +179,7 @@ export default function App() {
       <Route path="/signup" element={<Signup />} />
       <Route path="/signup/complete" element={<SignupComplete />} />
       <Route path="/" element={<MapPage filters={filters} onApply={setFilters} />} />
+      <Route path="/listings/new" element={<ListingCreate />} />
       <Route path="/listings/:listingId" element={<ListingDetail />} />
     </Routes>
   </BrowserRouter>
