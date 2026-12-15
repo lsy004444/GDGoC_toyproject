@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { CampusPicker } from './Shared'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { types } from './filters'
 import { ownerId, readPhoto, saveListing } from './mocks/listingStore'
@@ -221,8 +222,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
       </div>
       <label>주소<input placeholder="주소 직접 입력" value={address} onChange={e => setAddress(e.target.value)} /><small>동·호수는 입력하지 않아요.<br />상세 주소는 공개되지 않아요.</small></label>
       <div>기준 캠퍼스
-        <div className="campus">{campuses.map(c => <button type="button" key={c.id}
-          aria-pressed={campus === c} onClick={() => setCampus(c)}>{c.name}</button>)}</div>
+        <CampusPicker value={campus.id} select={setCampus} />
         <div className="sample-map">
           {campus.id === 'sujeong' && <div className="sample-lines">
             <img src="/figma/create-map-line.svg" alt="" /><img src="/figma/create-map-path.svg" alt="" />

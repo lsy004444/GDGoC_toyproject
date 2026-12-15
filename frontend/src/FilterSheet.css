@@ -10,7 +10,7 @@
 .filter-dialog [data-section]:focus-visible { outline: 2px solid #7455a0; outline-offset: 4px }
 .choices { flex-wrap: wrap }
 .choices button, .filter-actions button { border: 1px solid #d4d4d4; border-radius: 8px; padding: 0 14px; height: 44px }
-.filter-dialog [aria-pressed=true], .filter-actions button[type=submit] { background: #7455a0; color: white; border-color: #7455a0 }
+.choices [aria-pressed=true], .filter-actions button[type=submit] { background: #7455a0; color: white; border-color: #7455a0 }
 .filter-actions button[type=submit] { flex: 1 }
 .filter-actions button:disabled { opacity: .5 }
 .amount { min-height: 44px; gap: 5px }

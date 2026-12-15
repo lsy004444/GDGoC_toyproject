@@ -34,7 +34,6 @@
 .create-page .immediate { margin: 12px 0 }
 .immediate input { accent-color: #7455a0 }
 .create-page .choices, .create-page .campus { margin-top: 4px }
-.create-page .choices [aria-pressed=true] { color: white; background: #7455a0; border-color: #7455a0 }
 .create-page .campus [aria-pressed=true] { background: #ab98c8; font-weight: bold; border-radius: 6px }
 .create-page .choices button { overflow-wrap: anywhere; height: auto; min-height: 44px; max-width: 100% }
 .add-tag, .photo-strip { display: flex; gap: 8px; margin-top: 8px; align-items: flex-end }

@@ -1,28 +1,26 @@
-﻿import { useEffect, useState, type FormEvent } from 'react'
+import { useNickname } from './useNickname'
+import { NicknameField } from './NicknameField'
+import { useAccount } from './accountStore'
+import { Heading, CampusPicker } from './Shared'
+import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { activeEmail, logout, nicknameTaken, readProfile, saveProfile } from './mocks/auth'
-import { campuses, type Listing } from './mocks/listings'
-import { readAccount, reviewReward, type WrittenReview } from './mocks/reviews'
+import { type Profile } from './mocks/auth'
+import { type Listing } from './mocks/listings'
+import { reviewReward, type WrittenReview } from './mocks/reviews'
 import './MyPage.css'
 
-function ProfileForm({ email }: { email: string }) {
-  const profile = readProfile(email)
-  const [name, setName] = useState(profile.nickname)
+function ProfileForm({ email, profile }: { email: string; profile: Profile }) {
+  const saveProfile = useAccount(state => state.saveProfile)
+  const nickname = useNickname(profile.nickname)
   const [campus, setCampus] = useState(profile.campus)
-  const [checked, setChecked] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
-  const nickname = name.trim()
-  const changed = nickname !== profile.nickname
-  const issue = !nickname ? '닉네임을 입력해 주세요.'
-    : changed && nicknameTaken(nickname) ? '이미 사용 중인 닉네임이에요.' : ''
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (issue) return setError(issue)
-    if (changed && !checked) return setError('닉네임 중복 확인을 해 주세요.')
+    if (nickname.error) return setError(nickname.error)
     try {
-      const message = saveProfile(email, { nickname, campus })
+      const message = saveProfile(email, { nickname: nickname.name, campus })
       if (message) return setError(message)
       navigate('/me', { replace: true })
     } catch {
@@ -31,22 +29,10 @@ function ProfileForm({ email }: { email: string }) {
   }
 
   return <form onSubmit={submit}>
-    <div>
-      <label htmlFor="nickname">닉네임</label>
-      <div className="my-name">
-        <input id="nickname" value={name} onChange={e => {
-          setName(e.target.value)
-          setChecked(false)
-          setError('')
-        }} />
-        <button type="button" onClick={() => { setChecked(!issue); setError(issue) }}>중복 확인</button>
-      </div>
-      {error ? <small role="alert">{error}</small> : checked && <small role="status">사용 가능한 닉네임이에요.</small>}
-    </div>
+    <NicknameField field={nickname} rowClass="my-name" clearError={() => setError("")} />
+    {error && <small role="alert">{error}</small>}
     <div>주 캠퍼스
-      <div className="campus">{campuses.map(c =>
-        <button type="button" key={c.id} aria-pressed={campus === c.id}
-          onClick={() => setCampus(c.id)}>{c.name}</button>)}</div>
+      <CampusPicker value={campus} select={c => setCampus(c.id)} />
     </div>
     <button className="my-save">저장</button>
   </form>
@@ -77,19 +63,15 @@ const tabs = [
 export default function MyPage({ items, editing = false }: { items: Listing[]; editing?: boolean }) {
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  useEffect(() => { window.scrollTo(0, 0) }, [editing])
-  const email = activeEmail()
-  if (!email) return <Navigate to="/login" replace />
-  const profile = readProfile(email)
-  const account = readAccount()
+  const { email, profile, account, logout } = useAccount()
+  if (!email || !profile) return <Navigate to="/login" replace />
   const tab = tabs.find(t => t.id === params.get('tab')) ?? tabs[0]
   const mine = items.filter(item => tab.id === 'reviews' ? account.written[item.id]
     : tab.id === 'listings' && item.userData?.owner === email)
   const home = profile.campus === 'sujeong' ? '/' : '/?campus=woonjeong'
   return <main className="my-page">
-    <header><Link to={editing ? '/me' : home} aria-label="뒤로"><img src="/figma/back.svg" alt="" /></Link>
-      <h1>{editing ? '정보 수정' : '마이페이지'}</h1></header>
-    {editing ? <ProfileForm email={email} /> : <>
+    <Heading title={editing ? "정보 수정" : "마이페이지"} back={editing ? "/me" : home} />
+    {editing ? <ProfileForm key={email} email={email} profile={profile} /> : <>
       <section className="my-profile">
         <img src="/figma/profile.png" alt="" />
         <div><h2>{profile.nickname}</h2><small>{email}</small>

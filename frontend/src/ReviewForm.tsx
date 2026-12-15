@@ -1,3 +1,4 @@
+import { DialogHeading } from './Shared'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { criteria, reviewReward, submitReview, type Account } from './mocks/reviews'
 
@@ -89,10 +90,7 @@ export default function ReviewForm({ id, onClose, onSaved }: Props) {
 
   return <dialog ref={dialog} aria-label="실거주 후기 작성" className="write-dialog" onCancel={onClose}>
     <form onSubmit={save}>
-      <div className="review-heading">
-        <h2>실거주 후기 작성</h2>
-        <button type="button" aria-label="닫기" onClick={onClose}><img src="/figma/write-close.svg" alt="" /></button>
-      </div>
+      <DialogHeading className="review-heading" title="실거주 후기 작성" icon="write-close" onClose={onClose} />
       <p>등록하면 {reviewReward}포인트가 적립돼요.</p>
       {criteria.map((label, i) => <div key={label}>
         <div role="group" aria-label={label} className="rating-row">

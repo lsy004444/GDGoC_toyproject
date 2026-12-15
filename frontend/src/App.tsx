@@ -1,13 +1,15 @@
+import { DialogHeading } from './Shared'
+import ListingMenu from './ListingMenu'
 import FilterSheet from './FilterSheet'
 import { fetchDetail, fetchListings, remoteListings } from './api/listings'
 import { ownerId } from './mocks/listingStore'
-import { activeEmail } from './mocks/auth'
+import { refreshAccount, useAccount } from './accountStore'
 import MyPage from './MyPage'
 import ListingCreate from './ListingCreate'
 import { Login, Signup, SignupComplete } from './AuthScreens'
 import { defaultFilters, filterListings, type Filters } from './filters'
 import Reviews from './Reviews'
-import { readAccount, reviews } from './mocks/reviews'
+import { reviews } from './mocks/reviews'
 import ResultsSheet from './ResultsSheet'
 import ListingMap, { type Viewport } from './ListingMap'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -33,7 +35,7 @@ function campusPath(id: Campus['id']) {
 
 function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters: Filters; onApply: (value: Filters) => void }) {
   const [params] = useSearchParams()
-  const loggedIn = !!activeEmail()
+  const loggedIn = useAccount(state => !!state.email)
   const campus = campuses.find(c => c.id === params.get('campus')) ?? campuses[0]
   const [viewport, setViewport] = useState<Viewport>()
   const filteredListings = useMemo(
@@ -118,13 +120,10 @@ function ListingContact({ url }: { url?: string }) {
         작성자에게 연락하기
       </button>
     </div>
-    <dialog className="contact-dialog" ref={dialog} aria-labelledby="contact-title"
+    <dialog className="contact-dialog" ref={dialog} aria-label="작성자에게 연락하기"
       onClick={event => { if (event.target === event.currentTarget) close() }}>
       <div className="contact-panel">
-        <div className="contact-heading">
-          <h2 id="contact-title">작성자에게 연락하기</h2>
-          <button aria-label="닫기" onClick={close}><Icon name="contact-close" /></button>
-        </div>
+        <DialogHeading title="작성자에게 연락하기" icon="contact-close" onClose={close} />
         {url ? <ul>
           {contactNotes.map((note, i) =>
             <li key={note}><Icon name={`contact-check${i + 1}`} />{note}</li>)}
@@ -139,7 +138,7 @@ function ListingContact({ url }: { url?: string }) {
 }
 
 function ListingDetail({ items }: { items: Listing[] }) {
-  const [account, setAccount] = useState(readAccount)
+  const { account, setAccount } = useAccount()
   const { listingId } = useParams()
   const [params, setParams] = useSearchParams()
   const reviewing = !remoteListings && params.get('tab') === 'reviews'
@@ -150,7 +149,7 @@ function ListingDetail({ items }: { items: Listing[] }) {
   return (
     <main className="listing-detail">
       <header><Link aria-label="지도로 돌아가기" to={campusPath(item.campusId)}><Icon name="back" /></Link>
-        <h1>매물 상세</h1><Icon name="heart" /><Icon name="more" /></header>
+        <h1>매물 상세</h1><Icon name="heart" /><ListingMenu key={item.id} id={item.id} own={item.userData?.owner === ownerId()} /></header>
       <div className="detail-photos">
         {(item.userData?.photos ?? [item.photo]).map((src, i) =>
           <img key={i} className="photo" src={src} alt={item.title + ' 사진 ' + (i + 1)} />)}
@@ -244,6 +243,10 @@ function ListingRoutes() {
 }
 
 export default function App() {
+  useEffect(() => {
+    window.addEventListener('storage', refreshAccount)
+    return () => window.removeEventListener('storage', refreshAccount)
+  }, [])
   return <BrowserRouter>
     <Routes>
       <Route path="/login" element={<Login />} />

@@ -145,3 +145,8 @@ footer { border-top: 1px solid #eee; margin-top: 20px; padding: 16px 0 }
 .contact-bar .edit-link { display: grid; place-items: center; background: white; color: #7556a3; border: 1px solid currentColor }
 .info, .row, .listing-preview { overflow-wrap: anywhere }
 .create-page .save-errors { color: #b62535; font-size: 14px; line-height: 1.6 }
+
+.toast { position: fixed; z-index: 10; bottom: calc(96px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(350px, 100% - 32px); text-align: center; background: #262626; color: white; padding: 12px; border-radius: 10px }
+
+.primary { height: 44px; display: grid; place-items: center; background: #7455a0; color: white; border-radius: 8px }
+.primary:hover { background: #634689; color: white }

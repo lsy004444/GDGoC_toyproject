@@ -19,8 +19,6 @@
 .auth :focus-visible { outline: 2px solid #7455a0; outline-offset: 1px }
 .auth .check { display: flex; align-items: center; gap: 8px; min-height: 28px; font-weight: 400 }
 .auth input[type=checkbox] { accent-color: #7455a0; margin: 0; width: 16px; height: 16px }
-.auth .primary { height: 44px; display: grid; place-items: center; background: #7455a0; color: white; border-radius: 8px }
-.auth .primary:hover { background: #634689; color: white }
 .login-form a { text-align: center; text-decoration: underline; margin: 6px 0 }
 .auth small { display: block; margin-top: 5px }
 .login-form small { text-align: center; color: #b92723 }

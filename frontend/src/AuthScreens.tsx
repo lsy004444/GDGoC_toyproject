@@ -1,20 +1,19 @@
-﻿import { useEffect, useState, type FormEvent } from 'react'
+import { useNickname } from './useNickname'
+import { NicknameField } from './NicknameField'
+import { useAccount } from './accountStore'
+import { Heading, CampusPicker } from './Shared'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { login, mailError, nicknameTaken, register, schoolMail, sendMockCode } from './mocks/auth'
-import { campuses, type Campus } from './mocks/listings'
+import { mailError, schoolMail, sendMockCode } from './mocks/auth'
+import { type Campus } from './mocks/listings'
 import './AuthScreens.css'
-
-function Heading({ title, back }: { title: string; back: string }) {
-  useEffect(() => { window.scrollTo(0, 0) }, [])
-  return <header><Link to={back} aria-label="뒤로"><img src="/figma/back.svg" alt="" /></Link>
-    <h1>{title}</h1></header>
-}
 
 function home(campus?: Campus['id']) {
   return campus === 'woonjeong' ? '/?campus=woonjeong' : '/'
 }
 
 export function Login() {
+  const login = useAccount(state => state.login)
   const navigate = useNavigate()
   const [error, setError] = useState('')
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -115,27 +114,24 @@ function SchoolVerification({ onVerified }: { onVerified: (email: string) => voi
 }
 
 export function Signup() {
+  const register = useAccount(state => state.register)
   const navigate = useNavigate()
   const [verifiedEmail, setVerifiedEmail] = useState('')
-  const [nickname, setNickname] = useState('')
-  const [checked, setChecked] = useState(false)
+  const nickname = useNickname()
   const [campus, setCampus] = useState<Campus['id']>('sujeong')
   const [terms, setTerms] = useState(false)
   const [privacy, setPrivacy] = useState(false)
   const [error, setError] = useState('')
-  const name = nickname.trim()
-  const nicknameError = !name ? '닉네임을 입력해 주세요.' : nicknameTaken(name) ? '이미 사용 중인 닉네임이에요.' : ''
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     if (!verifiedEmail) return setError('학교 메일 인증을 완료해 주세요.')
-    if (nicknameError) return setError(nicknameError)
-    if (!checked) return setError('닉네임 중복 확인을 해 주세요.')
+    if (nickname.error) return setError(nickname.error)
     if (String(data.get('password')).length < 8) return setError('비밀번호를 8자 이상 입력해 주세요.')
     if (data.get('password') !== data.get('repeat')) return setError('비밀번호가 일치하지 않아요.')
     if (!terms || !privacy) return setError('필수 약관에 동의해 주세요.')
-    const issue = register(verifiedEmail, { nickname: name, campus })
+    const issue = register(verifiedEmail, { nickname: nickname.name, campus })
     if (issue) return setError(issue)
     navigate('/signup/complete', { replace: true, state: { campus } })
   }
@@ -145,19 +141,11 @@ export function Signup() {
     <form className="signup-form" onSubmit={submit} noValidate onChange={() => setError('')}>
       <div><h2>수정이라면, 안심하고</h2><p>학교 메일로 우리 학교 학생임을 확인해요.</p></div>
       <SchoolVerification onVerified={value => { setVerifiedEmail(value); setError('') }} />
-      <div>
-        <label htmlFor="nickname">닉네임</label>
-        <div className="auth-row">
-          <input id="nickname" value={nickname} onChange={e => { setNickname(e.target.value); setChecked(false) }} />
-          <button type="button" onClick={() => { setChecked(true); setError('') }}>중복 확인</button>
-        </div>
-        {checked && <small role={nicknameError ? 'alert' : 'status'}>{nicknameError || '사용 가능한 닉네임이에요.'}</small>}
-      </div>
+      <NicknameField field={nickname} rowClass="auth-row" clearError={() => setError("")} />
       <label>비밀번호<input type="password" name="password" autoComplete="new-password" placeholder="8자 이상 입력" /></label>
       <label>비밀번호 확인<input type="password" name="repeat" autoComplete="new-password" /></label>
       <div>주 캠퍼스
-        <div className="campus">{campuses.map(c => <button type="button" key={c.id}
-          aria-pressed={campus === c.id} onClick={() => setCampus(c.id)}>{c.name}</button>)}</div>
+        <CampusPicker value={campus} select={c => setCampus(c.id)} />
       </div>
       <label className="check all"><input type="checkbox" checked={terms && privacy}
         onChange={e => { setTerms(e.target.checked); setPrivacy(e.target.checked) }} />전체 동의</label>

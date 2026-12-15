@@ -9,7 +9,7 @@ export function sendMockCode(previous?: string) {
   return { code: String(value).padStart(6, '0'), expires: Date.now() + codeLifetime }
 }
 
-type Profile = { nickname: string; campus: Campus['id'] }
+export type Profile = { nickname: string; campus: Campus['id'] }
 const profilesKey = 'daebang.mock-profiles'
 const sessionKey = 'daebang.mock-session'
 
