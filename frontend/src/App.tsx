@@ -1,5 +1,6 @@
 import FilterSheet from './FilterSheet'
-import { loadListings, ownerId } from './mocks/listingStore'
+import { fetchDetail, fetchListings, remoteListings } from './api/listings'
+import { ownerId } from './mocks/listingStore'
 import { activeEmail } from './mocks/auth'
 import MyPage from './MyPage'
 import ListingCreate from './ListingCreate'
@@ -11,7 +12,7 @@ import ResultsSheet from './ResultsSheet'
 import ListingMap, { type Viewport } from './ListingMap'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
-import { campuses, listings, type Campus, type Listing } from './mocks/listings'
+import { campuses, type Campus, type Listing } from './mocks/listings'
 import './App.css'
 
 function Icon({ name }: { name: string }) {
@@ -82,9 +83,9 @@ function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters:
             <Icon name="next" />
           </button>)}
       </ResultsSheet>
-      <Link className="create-link" to={'/listings/new?campus=' + campus.id}>
+      {!remoteListings && <Link className="create-link" to={'/listings/new?campus=' + campus.id}>
         <Icon name="plus" /> 등록
-      </Link>
+      </Link>}
       <dialog className="listing-preview" ref={dialog} aria-label="매물 미리보기" onClose={() => setSelectedId(undefined)}
         onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
         {selected && <article>
@@ -141,7 +142,7 @@ function ListingDetail({ items }: { items: Listing[] }) {
   const [account, setAccount] = useState(readAccount)
   const { listingId } = useParams()
   const [params, setParams] = useSearchParams()
-  const reviewing = params.get('tab') === 'reviews'
+  const reviewing = !remoteListings && params.get('tab') === 'reviews'
   useEffect(() => { window.scrollTo(0, 0) }, [listingId])
   const item = items.find(row => row.id === listingId)
   if (!item) return <main className="info">매물을 찾을 수 없습니다. <Link to="/">지도로 돌아가기</Link></main>
@@ -156,8 +157,8 @@ function ListingDetail({ items }: { items: Listing[] }) {
       </div>
       <div className="tabs">
         <button aria-pressed={!reviewing} onClick={() => setParams({}, { replace: true })}>매물 정보</button>
-        <button aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
-          실거주 후기 ({(reviews[item.id]?.comments.length ?? 0) + Number(!!account.written[item.id])})
+        <button disabled={remoteListings} aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
+          실거주 후기 {remoteListings ? '(준비 중)' : '(' + ((reviews[item.id]?.comments.length ?? 0) + Number(!!account.written[item.id])) + ')'}
         </button>
       </div>
       {reviewing ? <Reviews key={item.id} id={item.id} account={account} setAccount={setAccount} /> :
@@ -172,7 +173,7 @@ function ListingDetail({ items }: { items: Listing[] }) {
         {item.campusId === 'sujeong' && <small>개인정보 보호를 위해 대략적인 위치만 표시해요.</small>}
         <p>{item.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</p>
         <p>{item.description}</p>
-        <footer><Icon name="user" /> 성신자취생　<small>학교 메일 인증 완료</small></footer>
+        {!remoteListings && <footer><Icon name="user" /> 성신자취생　<small>학교 메일 인증 완료</small></footer>}
       </section>}
       {item.userData?.owner === ownerId()
         ? <div className="contact-bar"><Link className="contact edit-link" to={'/listings/' + item.id + '/edit'}>수정하기</Link></div>
@@ -181,36 +182,78 @@ function ListingDetail({ items }: { items: Listing[] }) {
   )
 }
 
-export default function App() {
+function RemoteDetailRoute() {
+  const { listingId } = useParams()
+  return listingId && <RemoteDetail key={listingId} id={listingId} />
+}
+
+function RemoteDetail({ id }: { id: string }) {
+  const [items, setItems] = useState<Listing[]>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchDetail(id, controller.signal).then(item => {
+      if (!controller.signal.aborted) setItems(item ? [item] : [])
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true)
+    })
+    return () => controller.abort()
+  }, [id])
+  if (failed) return <LoadError />
+  return items ? <ListingDetail items={items} /> : <p role="status">매물 상세를 불러오는 중이에요.</p>
+}
+
+function LoadError() {
+  return <main className="info"><p role="alert">매물을 불러올 수 없어요.
+    {remoteListings ? ' 서버 연결과 API 설정을 확인해주세요.' : ' 브라우저 저장 공간을 확인해주세요.'}</p>
+    <button onClick={() => window.location.reload()}>다시 시도</button> · <Link to="/">지도로 돌아가기</Link>
+  </main>
+}
+
+function ListingRoutes() {
   const [filters, setFilters] = useState(defaultFilters)
   const [items, setItems] = useState<Listing[]>()
   const [failed, setFailed] = useState(false)
   useEffect(() => {
-    let active = true
-    loadListings().then(saved => {
-      if (active) setItems([...saved, ...listings])
+    const controller = new AbortController()
+    fetchListings(controller.signal).then(rows => {
+      if (!controller.signal.aborted) setItems(rows)
     }).catch(() => {
-      if (active) setFailed(true)
+      if (!controller.signal.aborted) setFailed(true)
     })
-    return () => { active = false }
+    return () => controller.abort()
   }, [])
-  if (failed) return <p role="alert">매물을 불러올 수 없어요. 브라우저의 저장 공간 설정을 확인하고 새로고침해주세요.</p>
+  if (failed) return <LoadError />
   if (!items) return <p role="status">매물을 불러오는 중이에요.</p>
   function onSaved(item: Listing) {
     setItems(current => [item, ...(current ?? []).filter(other => other.id !== item.id)])
     setFilters(defaultFilters)
   }
+
+  return <Routes>
+    <Route path="/me" element={<MyPage items={items} />} />
+    <Route path="/me/edit" element={<MyPage items={items} editing />} />
+    <Route path="/" element={<MapPage listings={items} filters={filters} onApply={setFilters} />} />
+    {!remoteListings && <>
+      <Route path="/listings/:listingId" element={<ListingDetail items={items} />} />
+      <Route path="/listings/new" element={<ListingCreate items={items} onSaved={onSaved} />} />
+      <Route path="/listings/:listingId/edit" element={<ListingCreate items={items} onSaved={onSaved} />} />
+    </>}
+    <Route path="*" element={<Link to="/">지도로 돌아가기</Link>} />
+  </Routes>
+}
+
+export default function App() {
   return <BrowserRouter>
     <Routes>
-      <Route path="/me" element={<MyPage items={items} />} />
-      <Route path="/me/edit" element={<MyPage items={items} editing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/signup/complete" element={<SignupComplete />} />
-      <Route path="/" element={<MapPage listings={items} filters={filters} onApply={setFilters} />} />
-      <Route path="/listings/new" element={<ListingCreate items={items} onSaved={onSaved} />} />
-      <Route path="/listings/:listingId/edit" element={<ListingCreate items={items} onSaved={onSaved} />} />
-      <Route path="/listings/:listingId" element={<ListingDetail items={items} />} />
+      {remoteListings && <>
+        <Route path="/listings/new" element={<Link to="/">조회 전용 모드 · 지도로 돌아가기</Link>} />
+        <Route path="/listings/:listingId" element={<RemoteDetailRoute />} />
+      </>}
+      <Route path="*" element={<ListingRoutes />} />
     </Routes>
   </BrowserRouter>
 }
