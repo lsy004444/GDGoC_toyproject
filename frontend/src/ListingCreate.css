@@ -1,0 +1,62 @@
+﻿.create-link {
+  position: absolute; bottom: max(28px, env(safe-area-inset-bottom)); right: 20px;
+  display: flex; align-items: center; gap: 8px; padding: 0 20px; height: 44px;
+  color: white; background: #7455a0; border-radius: 8px; box-shadow: 0 6px 16px #0003;
+}
+.create-link:hover { color: white; background: #604287 }
+.map-page:has(.results[data-mode=collapsed]) .create-link { bottom: calc(var(--peek) + 12px) }
+.create-page { padding-bottom: calc(100px + env(safe-area-inset-bottom)) }
+.create-page header { position: relative }
+.create-page header a { position: absolute; left: 12px }
+.create-page form { display: grid; grid-template-columns: minmax(0, 1fr); padding: 20px; gap: 22px }
+.create-page label, .draft-field span, .create-page small { display: block }
+.create-page input:not([type=checkbox],[type=file]), .create-page textarea {
+  display: block; width: 100%; min-width: 0; font: inherit; color: inherit;
+  padding: 12px; border: 1px solid #d4d4d4; border-radius: 8px; margin-top: 4px;
+}
+.create-page textarea { min-height: 128px; resize: vertical }
+.create-page :focus-visible { outline: 2px solid #7455a0; outline-offset: 1px }
+.create-page small { margin-top: 10px }
+.draft-box { background: #fafafa; border: 1px solid #a3a3a3; border-radius: 12px; padding: 16px }
+.draft-box h2 { font-size: 16px }
+.draft-box p { min-height: 38px; font-size: 13px; color: #525252; margin: 10px 0 }
+.draft-box [role=alert], .sample-map + small, .sample-map span { color: #bd3227 }
+.create-page .draft-box textarea { min-height: 96px; background: white }
+.create-page .draft-box button { margin-top: 16px; width: 100%; background: #7455a0; height: 44px; color: white; border-radius: 8px }
+.draft-box button:disabled { opacity: .76 }
+.create-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.create-pair label { min-width: 0 }
+.draft-field span { position: relative }
+.create-page .filled input:not([type=checkbox],[type=file]), .create-page .filled textarea {
+  background: #f3eef9; border-color: #ab98c8; padding-right: 44px
+}
+.filled b { position: absolute; top: 14px; right: 10px; background: #7455a0; color: white; font-size: 11px; padding: 1px 7px; border-radius: 4px }
+.create-page .immediate { margin: 12px 0 }
+.immediate input { accent-color: #7455a0 }
+.create-page .choices, .create-page .campus { margin-top: 4px }
+.create-page .campus [aria-pressed=true] { background: #ab98c8; font-weight: bold; border-radius: 6px }
+.create-page .choices button { overflow-wrap: anywhere; height: auto; min-height: 44px; max-width: 100% }
+.add-tag, .photo-strip { display: flex; gap: 8px; margin-top: 8px; align-items: flex-end }
+.add-tag button { flex: none; height: 46px; padding: 0 14px; border: 1px solid #ddd; border-radius: 8px }
+.photo-strip { overflow-x: auto; padding-bottom: 2px }
+.photo-strip button span { position: relative }
+.photo-strip label, .photo-strip button { position: relative; flex: none; width: 80px; height: 80px; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; font-size: 12px }
+.photo-strip label { display: grid; justify-items: center; align-content: center; gap: 5px }
+.photo-strip input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer }
+.photo-strip button { font-size: 20px; color: white; background: #333 }
+.photo-strip button img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; opacity: .7 }
+.sample-map { position: relative; margin-top: 8px; overflow: hidden; border: 1px solid #ddd; border-radius: 8px; background: #f3eef9; height: 158px }
+.sample-lines { position: absolute; inset: 0; background: url('/figma/create-map.png') center/cover }
+.sample-lines img { position: absolute; top: 0; left: 50%; transform: translateX(-50%) }
+.sample-map span, .sample-map b { position: absolute; background: #fffc; border-radius: 5px; padding: 4px; font-size: 12px }
+.sample-map span { top: 6px; left: 6px }
+.sample-map b { left: 8%; top: 36% }
+.sample-map b:last-child { right: 6%; left: auto; top: 60% }
+.create-page details { margin-top: 12px; color: #7455a0 }
+.create-page .contact:disabled { opacity: .72 }
+@media (max-width: 360px) {
+  .create-page form { padding: 16px }
+  .draft-box { padding: 12px }
+  .create-page .choices button { padding: 0 9px }
+  .create-page .campus button { font-size: 13px }
+}

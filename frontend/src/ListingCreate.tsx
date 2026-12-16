@@ -1,0 +1,260 @@
+import { CampusPicker } from './Shared'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { types } from './filters'
+import { ownerId, readPhoto, saveListing } from './mocks/listingStore'
+import { campuses, type Listing } from './mocks/listings'
+import { exampleMemo, mockDraft, tagOptions, type DraftFields } from './mocks/listingDraft'
+import './ListingCreate.css'
+
+const empty: DraftFields = { title: '', deposit: '', rent: '', moveIn: '', description: '' }
+const actions = {
+  idle: 'AI로 채우기', loading: 'AI가 정보를 채우는 중이에요…',
+  success: 'AI로 다시 채우기', error: '다시 시도하기',
+}
+
+type Props = { items: Listing[]; onSaved: (item: Listing) => void }
+
+export default function ListingCreate(props: Props) {
+  const { listingId } = useParams()
+  const item = props.items.find(row => row.id === listingId)
+  if (listingId && item?.userData?.owner !== ownerId()) {
+    return <main className="info">수정할 수 없는 매물이에요. <Link to="/">지도로 돌아가기</Link></main>
+  }
+  return <ListingForm key={listingId ?? 'new'} {...props} item={item} />
+}
+
+function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
+  const data = item?.userData
+  const navigate = useNavigate()
+  const [photos, setPhotos] = useState(data?.photos ?? [])
+  const [reading, setReading] = useState(false)
+  const [photoError, setPhotoError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [attempted, setAttempted] = useState(false)
+  const errorsRef = useRef<HTMLDivElement>(null)
+  const [address, setAddress] = useState(data?.address ?? '')
+  const [endDate, setEndDate] = useState(data?.endDate ?? '')
+  const [link, setLink] = useState(item?.openChatUrl ?? '')
+
+  async function addPhotos(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? [])
+    input.value = ''
+    if (files.length + photos.length > 10) return setPhotoError('사진은 최대 10장까지 추가할 수 있어요.')
+    if (files.some(file => !file.type.startsWith('image/'))) return setPhotoError('이미지 파일을 선택해주세요.')
+    setReading(true)
+    setPhotoError('')
+    try {
+      const added = await Promise.all(files.map(readPhoto))
+      setPhotos(current => [...current, ...added])
+    } catch {
+      setPhotoError('사진을 읽지 못했어요. 다시 선택해주세요.')
+    } finally {
+      setReading(false)
+    }
+  }
+  const [params] = useSearchParams()
+  const initial = campuses.find(c => c.id === (item?.campusId ?? params.get('campus'))) ?? campuses[0]
+  const [campus, setCampus] = useState(initial)
+  const [memo, setMemo] = useState(data?.memo ?? '')
+  const [status, setStatus] = useState<keyof typeof actions>('idle')
+  const [fields, setFields] = useState(item ? {
+    title: item.title, deposit: String(item.deposit), rent: String(item.rent),
+    moveIn: data?.moveIn ?? '', description: item.description,
+  } : empty)
+  const [generated, setGenerated] = useState<Partial<DraftFields>>({})
+  const [type, setType] = useState(item?.type ?? types[0])
+  const [tags, setTags] = useState<string[]>(item?.tags ?? [])
+  const [custom, setCustom] = useState('')
+  const [immediate, setImmediate] = useState(data?.immediate ?? false)
+  const edited = useRef(new Set<string>())
+  const timer = useRef<number | undefined>(undefined)
+  const busy = status === 'loading'
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    return () => window.clearTimeout(timer.current)
+  }, [])
+
+  function generate() {
+    if (busy || !memo.trim()) return
+    setStatus('loading')
+    timer.current = window.setTimeout(() => {
+      const draft = mockDraft(memo)
+      if (!draft) {
+        setStatus('error')
+        return
+      }
+      // 생성 요청 이후 입력한 값도 직접 수정한 항목으로 유지한다.
+      const next = { ...draft.fields }
+      for (const key of Object.keys(empty) as (keyof DraftFields)[]) {
+        if (edited.current.has(key)) delete next[key]
+      }
+      setFields(current => {
+        const result = { ...current }
+        for (const key of Object.keys(empty) as (keyof DraftFields)[]) {
+          if (!edited.current.has(key)) result[key] = next[key] ?? (item ? current[key] : '')
+        }
+        return result
+      })
+      setGenerated(next)
+      if (!edited.current.has('tags')) setTags(draft.tags)
+      if (!edited.current.has('type')) setType(draft.type ?? item?.type ?? types[0])
+      setStatus('success')
+    }, 1200)
+  }
+
+  function field(key: keyof DraftFields, label: string, placeholder = '') {
+    const input = {
+      value: fields[key], placeholder, 'aria-label': label,
+      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const value = event.target.value
+        edited.current.add(key)
+        setGenerated(current => ({ ...current, [key]: undefined }))
+        setFields(current => ({ ...current, [key]: value }))
+      },
+    }
+    const money = key === 'rent' || key === 'deposit'
+    return <label className="draft-field">{label}
+      <span className={generated[key] ? 'filled' : ''}>
+        {key === 'description' ? <textarea {...input} /> :
+          <input {...input} inputMode={money ? 'numeric' : 'text'} disabled={key === 'moveIn' && immediate} />}
+        {generated[key] && <b aria-hidden="true">AI</b>}
+      </span>
+    </label>
+  }
+
+  const shortTerm = type.startsWith('단기')
+  const validAmount = (value: string) => /^\d+$/.test(value) && Number.isSafeInteger(+value)
+  const errors = [
+    (photos.length < 3 || photos.length > 10) && '사진을 3~10장 추가해주세요.',
+    !fields.title.trim() && '제목을 입력해주세요.',
+    !validAmount(fields.deposit) && '보증금을 0 이상의 정수로 입력해주세요.',
+    (!validAmount(fields.rent) || +fields.rent === 0) && '월세를 1 이상의 정수로 입력해주세요.',
+    !immediate && !fields.moveIn.trim() && '입주 가능일을 입력하거나 즉시 입주를 선택해주세요.',
+    shortTerm && !endDate && '단기 매물의 종료일을 입력해주세요.',
+    !address.trim() && '주소를 입력해주세요.',
+    !fields.description.trim() && '설명을 입력해주세요.',
+    !/^https:\/\/open\.kakao\.com\/o\/[a-zA-Z0-9_-]+\/?$/.test(link.trim()) && '오픈채팅 링크 형식이 아니에요.',
+  ].filter(Boolean)
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    if (busy || reading || saving) return
+    setAttempted(true)
+    setSaveError('')
+    if (errors.length) {
+      errorsRef.current?.focus()
+      return
+    }
+    setSaving(true)
+    try {
+      const sameCampus = item?.campusId === campus.id
+      const index = items.filter(row => row.userData && row.campusId === campus.id).length
+      const angle = index * 2.4
+      const saved: Listing = {
+        id: item?.id ?? crypto.randomUUID(), postedAt: item?.postedAt ?? new Date().toISOString(),
+        campusId: campus.id, type, title: fields.title.trim(), description: fields.description.trim(),
+        deposit: +fields.deposit, rent: +fields.rent, tags, openChatUrl: link.trim(),
+        photo: photos[0], warning: false, minutes: 7,
+        lat: sameCampus ? item.lat : campus.lat + Math.sin(angle) * 0.0008,
+        lng: sameCampus ? item.lng : campus.lng + Math.cos(angle) * 0.0016,
+        x: sameCampus ? item.x : 50 + Math.cos(angle) * 23,
+        y: sameCampus ? item.y : 50 - Math.sin(angle) * 22,
+        userData: {
+          owner: ownerId(), address: address.trim(), photos, memo, immediate,
+          moveIn: fields.moveIn.trim(), endDate: shortTerm ? endDate : '',
+        },
+      }
+      await saveListing(saved)
+      onSaved(saved)
+      navigate('/listings/' + saved.id, { replace: true })
+    } catch {
+      setSaving(false)
+      setSaveError('저장하지 못했어요. 브라우저 저장 공간을 확인하고 다시 시도해주세요.')
+      errorsRef.current?.focus()
+    }
+  }
+
+  function addTag() {
+    if (!custom.trim()) return
+    edited.current.add('tags')
+    setTags([...new Set([...tags, custom.trim()])])
+    setCustom('')
+  }
+
+  return <main className="create-page">
+    <header><Link aria-label="뒤로 가기" to={item ? "/listings/" + item.id : initial.id === 'sujeong' ? '/' : '/?campus=woonjeong'}>
+      <img src="/figma/back.svg" alt="" /></Link><h1>{item ? "매물 수정" : "매물 등록"}</h1></header>
+    <form noValidate onSubmit={submit}>
+      <section className="draft-box">
+        <h2>✧ AI로 작성하기</h2>
+        <p role={status === 'error' ? 'alert' : 'status'}>
+          {status === 'error' ? '정보를 채우지 못했어요. 메모를 조금 더 자세히 적고 다시 시도해주세요.'
+            : status === 'success' ? 'AI가 채운 항목은 보라색으로 표시돼요. 확인 후 수정해주세요.'
+            : '메모를 적으면 매물 정보를 채워드려요.'}
+        </p>
+        <textarea aria-label="매물 메모" placeholder={exampleMemo} value={memo} readOnly={busy}
+          onChange={e => setMemo(e.target.value)} />
+        <button type="button" disabled={busy || !memo.trim()} aria-busy={busy} onClick={generate}>{actions[status]}</button>
+      </section>
+      <div>사진 ({photos.length}/10) · 최소 3장
+        <div className="photo-strip">
+          {photos.length < 10 && <label><img src="/figma/photo-add.svg" alt="" />사진 추가
+            <input type="file" accept="image/*" multiple disabled={reading} onChange={e => addPhotos(e.target)} />
+          </label>}
+          {photos.map((url, i) => <button key={i} type="button" aria-label={i + 1 + '번째 사진 삭제'}
+            onClick={() => { setPhotos(photos.filter((_, j) => j !== i)); setPhotoError('') }}>
+            <img src={url} alt="" /><span>×</span>
+          </button>)}
+        </div>
+        {photoError && <small role="alert">{photoError}</small>}
+      </div>
+      {field('title', '제목', '매물을 한 줄로 소개해주세요')}
+      <div>유형<div className="choices">{types.map(option =>
+        <button type="button" key={option} aria-pressed={type === option}
+          onClick={() => { edited.current.add('type'); setType(option) }}>{option}</button>)}</div></div>
+      <div className="create-pair">{field('deposit', '보증금 (만원)')}{field('rent', '월세 (만원)')}</div>
+      <div>{field('moveIn', '입주 가능일', '연도와 월을 확인해 입력해주세요')}
+        <label className="immediate"><input type="checkbox" checked={immediate} onChange={e => setImmediate(e.target.checked)} />즉시 입주</label>
+        <label>종료일 (단기 매물만)<input type="date" disabled={!shortTerm} value={endDate} onChange={e => setEndDate(e.target.value)} /></label>
+      </div>
+      <label>주소<input placeholder="주소 직접 입력" value={address} onChange={e => setAddress(e.target.value)} /><small>동·호수는 입력하지 않아요.<br />상세 주소는 공개되지 않아요.</small></label>
+      <div>기준 캠퍼스
+        <CampusPicker value={campus.id} select={setCampus} />
+        <div className="sample-map">
+          {campus.id === 'sujeong' && <div className="sample-lines">
+            <img src="/figma/create-map-line.svg" alt="" /><img src="/figma/create-map-path.svg" alt="" />
+          </div>}
+          <span>위치 미니맵 · 예시 지도</span>
+          <b><img src="/figma/pin.svg" alt="" /> 매물 위치</b>
+          <b><img src="/figma/pin.svg" alt="" /> {campus.name} 정문</b>
+        </div>
+        <small>정문까지 도보 약 7분 · 테스트 좌표</small>
+      </div>
+      <div>태그
+        <div className="choices">{[...new Set([...tagOptions, ...tags])].map(tag =>
+          <button type="button" key={tag} aria-pressed={tags.includes(tag)} onClick={() => {
+            edited.current.add('tags')
+            setTags(tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags, tag])
+          }}>{tag}</button>)}</div>
+        <div className="add-tag"><input aria-label="태그 직접 입력" placeholder="태그 직접 입력" value={custom}
+          onChange={e => setCustom(e.target.value)} onKeyDown={e => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addTag() }
+          }} /><button type="button" onClick={addTag}>추가</button></div>
+      </div>
+      {field('description', '설명', '살면서 느낀 장단점을 솔직하게 알려주세요.')}
+      <div><label>연락 링크 (필수)<input type="url" value={link} onChange={e => setLink(e.target.value)} placeholder="https://open.kakao.com/o/..." /></label>
+        <small>전화번호 대신 1:1 오픈채팅 링크를 권장해요. 거래가 끝나면 오픈채팅방을 닫아주세요.</small>
+        <details><summary>오픈채팅 만드는 방법</summary>카카오톡에서 1:1 오픈채팅방을 만들고 공유 링크를 복사해 붙여 넣어주세요.</details>
+      </div>
+      <div ref={errorsRef} tabIndex={-1} className="save-errors" role="alert">
+        {attempted && errors.map(error => <div key={String(error)}>{error}</div>)}
+        {saveError}
+      </div>
+      <div className="contact-bar"><button className="contact" disabled={busy || reading || saving}>
+        {saving ? '저장 중…' : item ? '수정 완료' : '등록하기'}</button></div>
+    </form>
+  </main>
+}

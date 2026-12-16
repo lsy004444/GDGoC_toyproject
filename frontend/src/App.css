@@ -1,0 +1,152 @@
+﻿main { max-width: 390px; min-height: 100dvh; margin: auto; background: white; padding-bottom: 20px }
+header, .row, article a, .tabs, .campus, .chips { display: flex; align-items: center }
+.map-page { position: relative; --overlap: 12px; --peek: calc(84px + env(safe-area-inset-bottom)); --rest: min(498px, max(55%, 100% - 202px)); height: 100dvh; display: flex; flex-direction: column; padding: 0; overflow: hidden }
+.map-page > :not(.results) { flex: none }
+.map-caption { padding: 8px 20px 4px; line-height: 16px }
+header { padding: 0 16px; height: 56px; gap: 10px; border-bottom: 1px solid #eee }
+header h1 { flex: 1; font-size: 20px }
+header a + h1 { text-align: center; font-size: 16px }
+header a, article button { padding: 10px }
+.filters { padding: 16px 20px 12px }
+.campus { height: 52px; border: 1px solid #aa98c6; border-radius: 8px; padding: 4px; background: #fafafa; text-align: center }
+.campus > * { flex: 1; padding: 10px 0 }
+.campus [aria-current] { color: #262626; font-weight: bold; background: #aa98c6; border-radius: 6px; box-shadow: 0 2px 4px #0002 }
+.chips { margin-top: 12px; gap: 8px }
+.chips button, .location, .thumb, .photo, .area, .type { border: 1px solid #d4d4d4; border-radius: 8px }
+.chips button { flex: 1; height: 44px; font-size: 13px }
+.map { position: relative; height: 100%; background: #eee url('/figma/map.png') center/cover }
+.map.woonjeong { background: #f3eef9 }
+.map.woonjeong b { top: 48px }
+.map span, .map b, .location { position: absolute; background: white; padding: 9px 12px; border-radius: 7px }
+.map span { top: 10px; left: 14px; background: #fffc; font-size: 12px }
+.map b { top: 24px; right: 14px; background: #262626; color: white; font-weight: 400 }
+.map b::after { content: ''; position: absolute; top: 100%; left: 40%; border: 9px solid transparent; border-top-color: #262626 }
+.map button { transform: translate(-50%, -50%) }
+.map button, .price-marker { position: absolute; background: white; border-radius: 7px; padding: 9px 12px; border: 1px solid #262626; font-weight: bold; box-shadow: 0 2px 4px #0002; min-height: 44px }
+.price-marker { position: static; white-space: nowrap }
+.listing-map { position: relative; height: calc(var(--rest) - 220px + var(--overlap)); overflow: hidden; isolation: isolate }
+/* 목록과 겹치는 부분은 지도 출처 표시 아래에 둔다. */
+.kakao-map { position: relative; height: calc(100% - var(--overlap)); overflow: hidden }
+.kakao-map[aria-hidden=true] { position: absolute; width: 100%; visibility: hidden }
+.location { right: 16px; bottom: 24px }
+.map-page:has(.results[data-mode="collapsed"], .results[data-reveal-map="true"]) .listing-map {
+  height: calc(100% - 220px - var(--peek) + var(--overlap));
+}
+.results {
+  position: absolute;
+  inset: var(--rest) 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px 16px 0 0;
+  background: white;
+  box-shadow: 0 -2px 6px #0001;
+  transition: top 220ms ease-out;
+}
+.results[data-mode="expanded"] { top: 0; border-radius: 0 }
+.results[data-mode="collapsed"] { top: calc(100% - var(--peek)) }
+.results[data-dragging="true"] { transition: none }
+.sheet-header {
+  flex: 0 0 var(--peek);
+  padding: 0 20px;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.sheet-header:active { cursor: grabbing }
+.sheet-handle { height: 30px; padding-top: 10px }
+.sheet-handle::before { content: ''; display: block; margin: auto; width: 36px; height: 4px; border-radius: 4px; background: #d4d4d4 }
+.sheet-header > small:first-of-type, article button { float: right }
+.sheet-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px }
+.sheet-list::after { content: ''; display: block; height: max(80px, env(safe-area-inset-bottom)) }
+@media (prefers-reduced-motion: reduce) {
+  .results { transition: none }
+}
+.results h2 { font-size: 16px; margin-bottom: 4px }
+.row { width: 100%; gap: 12px; padding: 16px 0; text-align: left; border-bottom: 1px solid #e5e5e5 }
+.row > span { flex: 1 }
+.thumb { width: 86px; height: 86px; object-fit: cover }
+.title { display: block; margin: 5px 0 }
+strong { font-size: 18px }
+.warning, .type, .tag { display: inline-block; padding: 2px 6px; border-radius: 5px; font-size: 11px }
+.warning { margin-left: 6px; border: none; padding: 3px 0; width: 70px; text-align: center; background: url('/figma/warning.svg') center no-repeat; color: #886400; font-weight: bold }
+dialog { position: fixed; inset: auto 0 calc(12px + max(28px, env(safe-area-inset-bottom))); margin: 0 auto; max-width: none; width: min(364px, 100% - 24px); height: 420px; max-height: calc(100dvh - 24px - max(28px, env(safe-area-inset-bottom))); overflow-y: auto; overscroll-behavior: contain; border: none; border-radius: 16px; padding: 0; color: inherit; box-shadow: 0 10px 24px #0003 }
+dialog::backdrop { background: #00000059 }
+.listing-preview {
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100dvh - 24px);
+}
+article { padding: 20px }
+article h2 { line-height: 44px }
+.photo { display: block; width: 100%; object-fit: cover; aspect-ratio: 390/224; border-radius: 0 }
+article .photo { height: 160px; border-radius: 8px; margin: 20px 0 16px }
+article strong { font-size: 20px }
+article p { margin: 7px 0 }
+article a { justify-content: space-between; padding: 11px 0; margin-top: 12px; border-top: 1px solid #eee }
+.tabs { text-align: center; border-bottom: 1px solid #eee }
+.tabs > * { flex: 1; padding: 17px 0 }
+.tabs [aria-pressed=true] { font-weight: bold; border-bottom: 2px solid }
+.info { padding: 20px; line-height: 1.9 }
+.info strong { display: block; font-size: 23px; margin: 10px 0 }
+.info p { margin: 6px 0 }
+.area { height: 145px; margin: 16px 0; background: url('/figma/area.png') center/cover; display: grid; place-items: center }
+.area::before { content: ''; width: 98px; height: 98px; border-radius: 50%; border: 1px solid #7455a0; background: #7455a033 }
+.tag { background: #f5f5f5; margin: 10px 8px 10px 0; padding: 6px 12px; font-size: 12px }
+footer { border-top: 1px solid #eee; margin-top: 20px; padding: 16px 0 }
+.listing-detail { --bar-height: calc(81px + env(safe-area-inset-bottom)); padding-bottom: var(--bar-height) }
+.contact-bar {
+  position: fixed;
+  inset: auto 0 0;
+  max-width: 390px;
+  margin: auto;
+  padding: 12px 16px calc(24px + env(safe-area-inset-bottom));
+  background: white;
+  border-top: 1px solid #e5e5e5;
+}
+.contact-bar .contact, .contact-actions a {
+  background: #7455a0;
+  color: white;
+  width: 100%;
+  height: 44px;
+  border-radius: 8px;
+}
+.contact-bar .contact:hover, .contact-actions a:hover { color: white; background: #624489 }
+.contact-dialog {
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100dvh - 2 * var(--bar-height) - 16px);
+}
+.contact-panel { padding: 20px; word-break: keep-all }
+.contact-panel:has(ul) { min-height: 340px }
+.contact-heading, .contact-actions, .contact-panel li { display: flex; gap: 12px }
+.contact-heading { align-items: center; justify-content: space-between }
+.contact-heading button { width: 44px; height: 44px }
+.contact-panel ul { padding: 0; margin: 44px 0 24px; list-style: none }
+.contact-panel li { align-items: flex-start; line-height: 24px; word-break: normal }
+.contact-panel li + li { margin-top: 16px }
+.contact-panel li img { margin-top: 2px; flex: none }
+.contact-panel p { margin: 24px 0; text-align: center }
+.contact-actions > * { flex: 1; display: grid; place-items: center; min-height: 44px; border-radius: 8px }
+.contact-actions button { border: 1px solid #d4d4d4 }
+@media (max-height: 500px) {
+  .contact-dialog { bottom: var(--bar-height); max-height: calc(100dvh - var(--bar-height) - 16px) }
+}
+@media (max-width: 360px) {
+  .thumb { width: 64px; height: 72px }
+  .row { gap: 6px }
+  .chips button { font-size: 12px }
+}
+
+.detail-photos { display: flex; overflow-x: auto; scroll-snap-type: x mandatory }
+.detail-photos .photo { flex: 0 0 100%; min-width: 0; scroll-snap-align: start }
+.contact-bar .edit-link { display: grid; place-items: center; background: white; color: #7556a3; border: 1px solid currentColor }
+.info, .row, .listing-preview { overflow-wrap: anywhere }
+.create-page .save-errors { color: #b62535; font-size: 14px; line-height: 1.6 }
+
+.toast { position: fixed; z-index: 10; bottom: calc(96px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: min(350px, 100% - 32px); text-align: center; background: #262626; color: white; padding: 12px; border-radius: 10px }
+
+.primary { height: 44px; display: grid; place-items: center; background: #7455a0; color: white; border-radius: 8px }
+.primary:hover { background: #634689; color: white }

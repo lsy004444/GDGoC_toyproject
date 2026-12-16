@@ -1,0 +1,76 @@
+﻿.reviews { padding: 20px; word-break: keep-all }
+.review-heading, .review-balance, .review-actions, .review-scores div, .review-options { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.review-heading { margin-bottom: 18px }
+.review-heading h2, .reviews h3 { font-size: 16px }
+.review-summary h3 { color: #7455a0; font-weight: bold }
+.review-options { flex-wrap: wrap; justify-content: start; margin: 8px 0 16px }
+.review-options button, .review-actions button, .review-write { border: 1px solid #d4d4d4; border-radius: 8px }
+.review-options button { border-radius: 24px; padding: 6px 11px; font-size: 13px }
+.reviews .review-primary, .review-options [aria-pressed=true] { color: white; background: #7455a0; border-color: #7455a0 }
+.review-match, .review-card, .review-scores, .review-summary, .review-gate { padding: 16px; border-radius: 12px; margin-bottom: 20px }
+.review-match { background: #f3eef9; color: #525252; line-height: 24px }
+.review-match strong { float: right; color: #7455a0; font-size: 24px }
+.review-match progress { display: block; width: 100%; accent-color: #7455a0; margin: 8px 0 }
+.review-scores { background: #fafafa; line-height: 32px }
+.review-scores span { color: #ffb800; margin-left: auto; letter-spacing: 1px }
+.review-summary { border: 1px solid #7455a0 }
+.review-summary h3 { margin: 0 }
+.review-card { margin-bottom: 12px; background: #f5f5f5 }
+.review-card p, .review-summary p { margin: 8px 0 0; line-height: 1.7 }
+.review-gate { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; min-height: 182px; border: 1px solid #e5e5e5; text-align: center }
+.review-gate small { border: 1px solid #ffb800; background: #fffae6; color: #805600; border-radius: 6px; padding: 3px 16px }
+.review-gate [role=alert] { margin: 0; color: #a12c21 }
+.review-primary, .review-write, .review-more { border-radius: 8px; min-height: 44px; padding: 0 16px }
+.review-write, .review-more { width: 100% }
+.reviews button:disabled { opacity: .65 }
+.review-confirm { height: auto; padding: 20px; text-align: center; bottom: max(28px, env(safe-area-inset-bottom)) }
+.review-confirm .review-heading button { width: 44px; height: 44px }
+.lock-circle { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 20px; background: #f5f5f5 }
+.review-balance { padding: 16px; margin: 20px 0; background: #f5f5f5; border-radius: 8px }
+.review-actions button { flex: 1; height: 44px }
+.write-dialog {
+  bottom: max(28px, env(safe-area-inset-bottom));
+  height: auto;
+  padding: 20px;
+}
+.write-dialog .review-heading h2 { font-size: 18px }
+.write-dialog .review-heading button { width: 44px; height: 44px }
+.write-dialog p { color: #525252; margin: 0 0 12px }
+.rating-row { display: flex; align-items: center; min-height: 60px }
+.rating-row span { flex: 1 }
+.rating-row button { width: min(44px, 12vw); height: 44px; font-size: 29px; line-height: 1; color: #ffbf00 }
+.rating-row button:hover:enabled { color: #dc9800 }
+.write-dialog label, .period-label { display: block; margin-top: 14px; font-weight: 500 }
+.write-dialog textarea, .month-field {
+  border: 1px solid #d4d4d4;
+  border-radius: 8px;
+  padding: 12px;
+  font: inherit;
+  min-width: 0;
+  width: 100%;
+}
+.write-dialog textarea { display: block; height: 80px; resize: vertical }
+.period-inputs { display: flex; gap: 8px; align-items: center }
+.month-field { display: flex; align-items: center; justify-content: space-between; min-height: 48px; white-space: nowrap }
+.month-field::after { content: ''; width: 6px; height: 6px; border: solid #737373; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg) }
+.month-field[aria-invalid=true] { border-color: #a12c21 }
+.month-picker { height: auto; padding: 16px; bottom: max(28px, env(safe-area-inset-bottom)) }
+.month-picker .review-heading { margin-bottom: 12px }
+.month-options { display: grid; grid-template-columns: 30% 1fr; gap: 12px }
+.year-list { height: 204px; overflow-y: auto; overscroll-behavior: contain; background: #f7f6f9; border-radius: 10px }
+.month-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.month-options button { width: 100%; height: 45px; border-radius: 8px; font-size: 15px }
+.month-list button { border: 1px solid #e5e5e5 }
+.month-options button[aria-pressed=true] { background: #7455a0; color: white; font-weight: bold }
+@media (max-width: 360px) {
+  .month-field { padding: 8px; font-size: 13px }
+}
+.write-dialog [role=alert] { color: #a12c21; display: block }
+.write-dialog .review-primary { width: 100%; margin-top: 16px }
+.own-review { overflow-wrap: anywhere }
+.own-review [role=status] { color: #7455a0; margin: 0 0 10px; font-weight: bold }
+@media (max-height: 760px) {
+  .rating-row { min-height: 44px }
+  .write-dialog { padding: 14px }
+  .write-dialog .review-heading { margin-bottom: 6px }
+}

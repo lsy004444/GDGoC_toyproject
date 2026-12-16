@@ -1,0 +1,262 @@
+import { DialogHeading } from './Shared'
+import ListingMenu from './ListingMenu'
+import FilterSheet from './FilterSheet'
+import { fetchDetail, fetchListings, remoteListings } from './api/listings'
+import { ownerId } from './mocks/listingStore'
+import { refreshAccount, useAccount } from './accountStore'
+import MyPage from './MyPage'
+import ListingCreate from './ListingCreate'
+import { Login, Signup, SignupComplete } from './AuthScreens'
+import { defaultFilters, filterListings, type Filters } from './filters'
+import Reviews from './Reviews'
+import { reviews } from './mocks/reviews'
+import ResultsSheet from './ResultsSheet'
+import ListingMap, { type Viewport } from './ListingMap'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { BrowserRouter, Link, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
+import { campuses, type Campus, type Listing } from './mocks/listings'
+import './App.css'
+
+function Icon({ name }: { name: string }) {
+  return <img src={`/figma/${name}.svg`} alt="" />
+}
+
+function Price({ item, detail = false }: { item: Listing; detail?: boolean }) {
+  return <strong>{detail && '보증금 '}{item.deposit} / {detail && '월세 '}{item.rent} <small>만원</small></strong>
+}
+
+function Warning() {
+  return <span className="warning">⚠ 확인 필요</span>
+}
+
+function campusPath(id: Campus['id']) {
+  return id === 'sujeong' ? '/' : '/?campus=' + id
+}
+
+function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters: Filters; onApply: (value: Filters) => void }) {
+  const [params] = useSearchParams()
+  const loggedIn = useAccount(state => !!state.email)
+  const campus = campuses.find(c => c.id === params.get('campus')) ?? campuses[0]
+  const [viewport, setViewport] = useState<Viewport>()
+  const filteredListings = useMemo(
+    () => filterListings(listings, campus.id, filters), [campus, filters, listings],
+  )
+  // 지도는 필터 결과 전체를 유지하고 목록만 현재 화면으로 제한한다.
+  const visibleListings = viewport ? filteredListings.filter(item =>
+    item.lat >= viewport.south && item.lat <= viewport.north &&
+    item.lng >= viewport.west && item.lng <= viewport.east,
+  ) : filteredListings
+  const [selectedId, setSelectedId] = useState<string>()
+  const selected = filteredListings.find(item => item.id === selectedId)
+  const dialog = useRef<HTMLDialogElement>(null)
+
+  const openPreview = useCallback((id: string) => {
+    setSelectedId(id)
+  }, [])
+
+  useLayoutEffect(() => {
+    if (selected) dialog.current?.showModal()
+  }, [selected])
+
+  return (
+    <main className="map-page">
+      <small className="map-caption">1 메인 · 지도</small>
+      <header><Icon name="school" /><h1>성신여대</h1><Link to={loggedIn ? "/me" : "/login"} aria-label={loggedIn ? "마이페이지" : "로그인"}><Icon name="user" /></Link></header>
+      <section className="filters">
+        <nav className="campus" aria-label="캠퍼스 선택">
+          {campuses.map(option =>
+            <Link key={option.id} to={campusPath(option.id)} replace
+              aria-current={campus.id === option.id ? 'page' : undefined}>
+              {option.name}
+            </Link>)}
+        </nav>
+        <FilterSheet filters={filters} onApply={onApply} />
+      </section>
+      <ListingMap campus={campus} listings={filteredListings} onViewport={setViewport} onSelect={openPreview} />
+      <ResultsSheet key={campus.id} sort={filters.sort} count={visibleListings.length}>
+        {visibleListings.map(item =>
+          <button className="row" key={item.id} onClick={() => openPreview(item.id)}>
+            <img className="thumb" src={item.photo} alt="" />
+            <span>
+              <Price item={item} />{item.warning && <Warning />}
+              <span className="title">{item.title}</span>
+              <small>{item.type} ・ {campus.name} 정문 도보 약 {item.minutes}분</small>
+            </span>
+            <Icon name="next" />
+          </button>)}
+      </ResultsSheet>
+      {!remoteListings && <Link className="create-link" to={'/listings/new?campus=' + campus.id}>
+        <Icon name="plus" /> 등록
+      </Link>}
+      <dialog className="listing-preview" ref={dialog} aria-label="매물 미리보기" onClose={() => setSelectedId(undefined)}
+        onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
+        {selected && <article>
+          <button aria-label="닫기" onClick={() => dialog.current?.close()}><Icon name="close" /></button>
+          <h2>매물 미리보기</h2>
+          <img className="photo" src={selected.photo} alt={selected.title} />
+          <Price item={selected} />
+          <p>{selected.title}</p>
+          <p>{selected.type} · 도보 약 {selected.minutes}분</p>
+          <Link to={`/listings/${selected.id}`}>매물 상세 보기<Icon name="forward" /></Link>
+        </article>}
+      </dialog>
+    </main>
+  )
+}
+
+const contactNotes = [
+  '이 서비스는 매물 정보와 후기 공유만 제공해요',
+  '방은 꼭 직접 확인하고, 계약은 공인중개사(부동산)를 통해 진행하세요',
+  '계약 전 입금·선입금 요청은 거절하세요',
+]
+
+function ListingContact({ url }: { url?: string }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const close = () => dialog.current?.close()
+
+  return <>
+    <div className="contact-bar">
+      <button className="contact" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
+        작성자에게 연락하기
+      </button>
+    </div>
+    <dialog className="contact-dialog" ref={dialog} aria-label="작성자에게 연락하기"
+      onClick={event => { if (event.target === event.currentTarget) close() }}>
+      <div className="contact-panel">
+        <DialogHeading title="작성자에게 연락하기" icon="contact-close" onClose={close} />
+        {url ? <ul>
+          {contactNotes.map((note, i) =>
+            <li key={note}><Icon name={`contact-check${i + 1}`} />{note}</li>)}
+        </ul> : <p>작성자가 등록한 연락 정보가 없어요.</p>}
+        <div className="contact-actions">
+          <button onClick={close}>{url ? '취소' : '확인'}</button>
+          {url && <a href={url} target="_blank" rel="noopener noreferrer" onClick={close}>오픈채팅 열기</a>}
+        </div>
+      </div>
+    </dialog>
+  </>
+}
+
+function ListingDetail({ items }: { items: Listing[] }) {
+  const { account, setAccount } = useAccount()
+  const { listingId } = useParams()
+  const [params, setParams] = useSearchParams()
+  const reviewing = !remoteListings && params.get('tab') === 'reviews'
+  useEffect(() => { window.scrollTo(0, 0) }, [listingId])
+  const item = items.find(row => row.id === listingId)
+  if (!item) return <main className="info">매물을 찾을 수 없습니다. <Link to="/">지도로 돌아가기</Link></main>
+
+  return (
+    <main className="listing-detail">
+      <header><Link aria-label="지도로 돌아가기" to={campusPath(item.campusId)}><Icon name="back" /></Link>
+        <h1>매물 상세</h1><Icon name="heart" /><ListingMenu key={item.id} id={item.id} own={item.userData?.owner === ownerId()} /></header>
+      <div className="detail-photos">
+        {(item.userData?.photos ?? [item.photo]).map((src, i) =>
+          <img key={i} className="photo" src={src} alt={item.title + ' 사진 ' + (i + 1)} />)}
+      </div>
+      <div className="tabs">
+        <button aria-pressed={!reviewing} onClick={() => setParams({}, { replace: true })}>매물 정보</button>
+        <button disabled={remoteListings} aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
+          실거주 후기 {remoteListings ? '(준비 중)' : '(' + ((reviews[item.id]?.comments.length ?? 0) + Number(!!account.written[item.id])) + ')'}
+        </button>
+      </div>
+      {reviewing ? <Reviews key={item.id} id={item.id} account={account} setAccount={setAccount} /> :
+      <section className="info">
+        <span className="type">{item.type}</span>{item.warning && <Warning />}
+        <h2>{item.title}</h2>
+        <Price item={item} detail />
+        <p>입주 가능일　{item.userData?.immediate ? '즉시 입주' : item.userData?.moveIn || '협의'}</p>
+        {item.userData?.endDate && <p>종료일　{item.userData.endDate}</p>}
+        <p><Icon name="pin" /> {campuses.find(c => c.id === item.campusId)?.name} 정문까지 도보 약 {item.minutes}분</p>
+        {item.campusId === 'sujeong' && <div className="area" />}
+        {item.campusId === 'sujeong' && <small>개인정보 보호를 위해 대략적인 위치만 표시해요.</small>}
+        <p>{item.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</p>
+        <p>{item.description}</p>
+        {!remoteListings && <footer><Icon name="user" /> 성신자취생　<small>학교 메일 인증 완료</small></footer>}
+      </section>}
+      {item.userData?.owner === ownerId()
+        ? <div className="contact-bar"><Link className="contact edit-link" to={'/listings/' + item.id + '/edit'}>수정하기</Link></div>
+        : <ListingContact key={item.id} url={item.openChatUrl} />}
+    </main>
+  )
+}
+
+function RemoteDetailRoute() {
+  const { listingId } = useParams()
+  return listingId && <RemoteDetail key={listingId} id={listingId} />
+}
+
+function RemoteDetail({ id }: { id: string }) {
+  const [items, setItems] = useState<Listing[]>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchDetail(id, controller.signal).then(item => {
+      if (!controller.signal.aborted) setItems(item ? [item] : [])
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true)
+    })
+    return () => controller.abort()
+  }, [id])
+  if (failed) return <LoadError />
+  return items ? <ListingDetail items={items} /> : <p role="status">매물 상세를 불러오는 중이에요.</p>
+}
+
+function LoadError() {
+  return <main className="info"><p role="alert">매물을 불러올 수 없어요.
+    {remoteListings ? ' 서버 연결과 API 설정을 확인해주세요.' : ' 브라우저 저장 공간을 확인해주세요.'}</p>
+    <button onClick={() => window.location.reload()}>다시 시도</button> · <Link to="/">지도로 돌아가기</Link>
+  </main>
+}
+
+function ListingRoutes() {
+  const [filters, setFilters] = useState(defaultFilters)
+  const [items, setItems] = useState<Listing[]>()
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchListings(controller.signal).then(rows => {
+      if (!controller.signal.aborted) setItems(rows)
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true)
+    })
+    return () => controller.abort()
+  }, [])
+  if (failed) return <LoadError />
+  if (!items) return <p role="status">매물을 불러오는 중이에요.</p>
+  function onSaved(item: Listing) {
+    setItems(current => [item, ...(current ?? []).filter(other => other.id !== item.id)])
+    setFilters(defaultFilters)
+  }
+
+  return <Routes>
+    <Route path="/me" element={<MyPage items={items} />} />
+    <Route path="/me/edit" element={<MyPage items={items} editing />} />
+    <Route path="/" element={<MapPage listings={items} filters={filters} onApply={setFilters} />} />
+    {!remoteListings && <>
+      <Route path="/listings/:listingId" element={<ListingDetail items={items} />} />
+      <Route path="/listings/new" element={<ListingCreate items={items} onSaved={onSaved} />} />
+      <Route path="/listings/:listingId/edit" element={<ListingCreate items={items} onSaved={onSaved} />} />
+    </>}
+    <Route path="*" element={<Link to="/">지도로 돌아가기</Link>} />
+  </Routes>
+}
+
+export default function App() {
+  useEffect(() => {
+    window.addEventListener('storage', refreshAccount)
+    return () => window.removeEventListener('storage', refreshAccount)
+  }, [])
+  return <BrowserRouter>
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/signup" element={<Signup />} />
+      <Route path="/signup/complete" element={<SignupComplete />} />
+      {remoteListings && <>
+        <Route path="/listings/new" element={<Link to="/">조회 전용 모드 · 지도로 돌아가기</Link>} />
+        <Route path="/listings/:listingId" element={<RemoteDetailRoute />} />
+      </>}
+      <Route path="*" element={<ListingRoutes />} />
+    </Routes>
+  </BrowserRouter>
+}
