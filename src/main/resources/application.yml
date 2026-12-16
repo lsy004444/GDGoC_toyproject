@@ -4,15 +4,24 @@ spring:
   profiles:
     active: local
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: update
     show-sql: true
     properties:
       hibernate:
         format_sql: true
-
-ai:
-  base-url: http://localhost:8000
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
 
 jwt:
   expiration-sec: 604800
+
+file:
+  upload-dir: uploads
+  base-url: http://localhost:8080/uploads
+
+ai:
+  base-url: http://localhost:8000
