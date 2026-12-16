@@ -116,4 +116,29 @@ public class Listing {
     public void changeStatus(ListingStatus status) { this.status = status; }
 
     public boolean isOwner(Long userId) { return this.user.getId().equals(userId); }
+
+    public void update(String title, ListingType type, Integer deposit, Integer rent,
+                       LocalDate moveInDate, Boolean moveInImmediately, String description,
+                       String contactLink, List<String> tags) {
+        if (title != null) this.title = title;
+        if (type != null) this.type = type;
+        if (deposit != null) this.deposit = deposit;
+        if (rent != null) this.rent = rent;
+        if (moveInDate != null) this.moveInDate = moveInDate;
+        if (moveInImmediately != null) this.moveInImmediately = moveInImmediately;
+        if (description != null) this.description = description;
+        if (contactLink != null) this.contactLink = contactLink;
+        if (tags != null) {
+            this.tags.clear();
+            this.tags.addAll(tags);
+        }
+    }
+
+    public void updateLocation(String address, double lat, double lng, Campus campus, int walkMinutes) {
+        this.address = address;
+        this.lat = lat;
+        this.lng = lng;
+        this.campus = campus;
+        this.walkMinutes = walkMinutes;
+    }
 }
