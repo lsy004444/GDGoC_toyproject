@@ -8,7 +8,7 @@ import { defaultFilters, type Filters } from '../filters'
 import type { Viewport } from '../ListingMap'
 
 export const remoteListings = import.meta.env.VITE_LISTING_SOURCE === 'api'
-const path = import.meta.env.VITE_LISTINGS_PATH?.trim().replace(/\/+$/, '') || '/listings'
+export const listingsPath = import.meta.env.VITE_LISTINGS_PATH?.trim().replace(/\/+$/, '') || '/listings'
 
 type ListItem = {
   listingId: number; title: string; type: ListingType; deposit: number; rent: number
@@ -71,14 +71,14 @@ export async function fetchListings(campus: Campus, bounds: Viewport | undefined
     rentMin: rent[0], rentMax: rent[1] === defaultFilters.rent[1] ? undefined : rent[1],
     depositMin: deposit[0], depositMax: deposit[1] === defaultFilters.deposit[1] ? undefined : deposit[1],
   }
-  const result = await api.get<ApiResponse<{ totalCount: number; listings: ListItem[] }>>(path, { params, signal })
+  const result = await api.get<ApiResponse<{ totalCount: number; listings: ListItem[] }>>(listingsPath, { params, signal })
   return unwrap(result.data).listings.map(toListing).filter(item => item.campusId === campus.id && item.aiStatus !== 'HIDDEN')
 }
 
 export async function fetchDetail(id: string, signal: AbortSignal) {
   if (!/^\d+$/.test(id)) return
   try {
-    const result = await api.get<ApiResponse<Detail>>(path + '/' + id, { signal, requiresAuth: !!readSession() })
+    const result = await api.get<ApiResponse<Detail>>(listingsPath + '/' + id, { signal, requiresAuth: !!readSession() })
     const item = toListing(unwrap(result.data))
     if (item.id !== id) throw new Error('매물 ID를 확인해주세요.')
     return item

@@ -1,4 +1,4 @@
-import { campusId, clearSession, readSession, remoteAuth, saveSession, type LoginResult } from './api/session'
+import { campusId, clearSession, updateSessionUser, readSession, remoteAuth, saveSession, type LoginResult } from './api/session'
 import { create } from 'zustand'
 import * as auth from './mocks/auth'
 import { readAccount, type Account } from './mocks/reviews'
@@ -8,7 +8,7 @@ function snapshot() {
   const session = readSession()
   if (session) {
     const { nickname, campus, point } = session.user
-    return { email: session.email, profile: { nickname, campus: campusId(campus) }, account: { ...readAccount(), points: point } }
+    return { email: session.email, profile: { nickname, campus: campusId(campus) }, account: { written: {}, unlocked: [], points: point } as Account }
   }
   const email = auth.activeEmail()
   return { email, profile: email ? auth.readProfile(email) : null, account: readAccount() }
@@ -55,4 +55,8 @@ export const useAccount = create<AccountState>(set => ({
 
 export function refreshAccount() {
   useAccount.setState(snapshot())
+}
+
+export function syncUser(token: string, fields: Parameters<typeof updateSessionUser>[1]) {
+  if (updateSessionUser(token, fields)) refreshAccount()
 }

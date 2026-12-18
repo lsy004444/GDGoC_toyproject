@@ -49,3 +49,11 @@ export function saveSession(email: string, result: LoginResult, keep: boolean) {
   store.setItem(key, JSON.stringify({ ...result, email, expires: Date.now() + result.expiresInSec * 1000 }))
   return campus
 }
+
+export function updateSessionUser(token: string, fields: Partial<Pick<LoginResult['user'], 'point' | 'nickname' | 'campus'>>) {
+  const session = readSession()
+  if (!session || session.accessToken !== token) return false
+  const store = sessionStorage.getItem(key) ? sessionStorage : localStorage
+  store.setItem(key, JSON.stringify({ ...session, user: { ...session.user, ...fields } }))
+  return true
+}

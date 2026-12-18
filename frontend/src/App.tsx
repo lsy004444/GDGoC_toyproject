@@ -156,11 +156,12 @@ function ListingContact({ url }: { url?: string }) {
 }
 
 function ListingDetail({ items }: { items: Listing[] }) {
-  const { account, setAccount } = useAccount()
+  const { account, setAccount, email: accountEmail } = useAccount()
   const { listingId } = useParams()
   const location = useLocation()
   const [params, setParams] = useSearchParams()
-  const reviewing = !remoteAuth && !remoteListings && params.get('tab') === 'reviews'
+  const [serverCount, setServerCount] = useState<number>()
+  const reviewing = (!remoteAuth || remoteListings) && params.get('tab') === 'reviews'
   useEffect(() => { window.scrollTo(0, 0) }, [listingId])
   const item = items.find(row => row.id === listingId)
   if (!item) return <main className="info">매물을 찾을 수 없습니다. <Link to="/">지도로 돌아가기</Link></main>
@@ -178,11 +179,11 @@ function ListingDetail({ items }: { items: Listing[] }) {
       </div>
       <div className="tabs">
         <button aria-pressed={!reviewing} onClick={() => setParams({}, { replace: true })}>매물 정보</button>
-        <button disabled={remoteListings || remoteAuth} aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
-          실거주 후기 {remoteListings || remoteAuth ? '(' + (item.reviewCount ?? '준비 중') + ')' : '(' + ((reviews[item.id]?.comments.length ?? 0) + Number(!!account.written[item.id])) + ')'}
+        <button disabled={remoteAuth && !remoteListings} aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
+          실거주 후기 {remoteListings || remoteAuth ? '(' + (serverCount ?? item.reviewCount ?? '준비 중') + ')' : '(' + ((reviews[item.id]?.comments.length ?? 0) + Number(!!account.written[item.id])) + ')'}
         </button>
       </div>
-      {reviewing ? <Reviews key={item.id} id={item.id} own={item.userData?.owner === ownerId()} account={account} setAccount={setAccount} /> :
+      {reviewing ? <Reviews key={item.id + (remoteListings ? accountEmail : "")} onCount={setServerCount} id={item.id} own={item.userData?.owner === ownerId()} account={account} setAccount={setAccount} /> :
       <section className="info">
         {location.state?.created && !remoteAuth && !account.written[item.id] &&
           <Link className="reward-link" to="?tab=reviews" replace>후기를 등록하면 +{reviewReward}P</Link>}

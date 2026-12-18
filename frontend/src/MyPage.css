@@ -38,3 +38,5 @@
 
 .my-item[data-completed=true] { opacity: .5 }
 .my-item[data-completed=true] .my-badge { background: #e5e5e5 }
+
+.my-item.server-review { grid-template-columns: minmax(0, 1fr) auto }

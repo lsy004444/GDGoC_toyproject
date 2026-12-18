@@ -1,40 +1,116 @@
-import { useRef, useState } from 'react'
-import { criteria, reviews, reviewReward, unlockCost, unlockReviews, type Account } from './mocks/reviews'
+import { Link } from 'react-router-dom'
+import { syncUser } from './accountStore'
+import { authError } from './api/auth'
+import { remoteListings } from './api/listings'
+import { readSession } from './api/session'
+import { createReview, getReviews, scoreValues, unlock, type ReviewInput, type ReviewList } from './api/reviews'
+import { useEffect, useRef, useState } from 'react'
+import { criteria, reviews, reviewReward, submitReview, unlockCost, unlockReviews, type Account } from './mocks/reviews'
 import ReviewForm from './ReviewForm'
 import './Reviews.css'
 
-type Props = { own: boolean; id: string; account: Account; setAccount: (value: Account) => void }
+type Props = { onCount: (count: number) => void; own: boolean; id: string; account: Account; setAccount: (value: Account) => void }
 
-export default function Reviews({ id, own, account, setAccount }: Props) {
-  const group = reviews[id]
-  const mine = account.written[id]
+export default function Reviews({ onCount, id, own, account, setAccount }: Props) {
+  const [list, setList] = useState<ReviewList>()
+  const [revision, setRevision] = useState(0)
+  const [loadError, setLoadError] = useState('')
+  const [unlockError, setUnlockError] = useState('')
+  const [unlocking, setUnlocking] = useState(false)
+  const [notice, setNotice] = useState('')
+  const token = remoteListings ? readSession()?.accessToken : undefined
+  const canWrite = !remoteListings || !!token
   const [writing, setWriting] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const count = group?.comments.length ?? 0
-  const scores = criteria.map((_, i) => {
-    const total = (group?.scores[i] ?? 0) * count + (mine?.scores[i] ?? 0)
-    return total / Math.max(1, count + Number(!!mine))
-  })
   const [selected, setSelected] = useState([0, 1])
   const [showAll, setShowAll] = useState(false)
   const confirm = useRef<HTMLDialogElement>(null)
-  const unlocked = own || !!mine || account.unlocked.includes(id)
-  const insufficient = account.points < unlockCost
+
+  useEffect(() => {
+    if (!remoteListings) return
+    const controller = new AbortController()
+    getReviews(id, controller.signal).then(data => {
+      if (controller.signal.aborted) return
+      setList(data)
+      onCount(data.reviewCount)
+    }).catch(error => {
+      if (!controller.signal.aborted) setLoadError(authError(error))
+    })
+    return () => controller.abort()
+  }, [id, revision, onCount])
+
+  function reload() {
+    setList(undefined)
+    setLoadError('')
+    setRevision(value => value + 1)
+  }
+
+  if (remoteListings && !list) return <section className="reviews">
+    {notice && <p role="status">{notice}</p>}
+    {loadError ? <><p role="alert">{loadError}</p><button onClick={reload}>다시 시도</button></>
+      : <p role="status">후기를 불러오는 중이에요.</p>}
+  </section>
+
+  const group = list ? undefined : reviews[id]
+  const mine = list ? !list.locked && list.reviews.some(row => row.isMine) : account.written[id]
+  const count = list?.reviewCount ?? group?.comments.length ?? 0
+  const scores = list ? scoreValues(list.averages) : criteria.map((_, i) => {
+    const total = (group?.scores[i] ?? 0) * count + (account.written[id]?.scores[i] ?? 0)
+    return total / Math.max(1, count + Number(!!mine))
+  })
+  const unlocked = list ? !list.locked : own || !!mine || account.unlocked.includes(id)
+  const cost = list?.unlockCost ?? unlockCost
+  const insufficient = canWrite && account.points < cost
   const match = selected.length
     ? Math.round(selected.reduce((sum, i) => sum + scores[i], 0) * 20 / selected.length)
     : 0
 
-  function approve() {
-    setAccount(unlockReviews(id))
+  async function approve() {
+    if (!count || unlocked || unlocking || !canWrite) return
+    if (remoteListings) {
+      if (!token) return
+      setUnlocking(true)
+      setUnlockError('')
+      try {
+        const result = await unlock(id)
+        syncUser(token, { point: result.point })
+        setNotice(result.usedPoint + 'P 사용 · 잔액 ' + result.point + 'P')
+        reload()
+      } catch (error) {
+        setUnlockError(authError(error))
+      } finally {
+        setUnlocking(false)
+      }
+    } else {
+      setAccount(unlockReviews(id))
+    }
     confirm.current?.close()
+  }
+
+  async function save(input: ReviewInput) {
+    if (remoteListings) {
+      if (!token) throw new Error('로그인이 필요해요.')
+      try {
+        const result = await createReview(id, input)
+        syncUser(token, { point: result.point })
+        setNotice('후기가 등록되어 ' + result.earnedPoint + 'P가 적립됐어요. 잔액 ' + result.point + 'P')
+        reload()
+      } catch (error) {
+        throw new Error(authError(error))
+      }
+    } else {
+      setAccount(submitReview(id, { scores: input.scores, text: input.text, period: input.start + '~' + input.end }))
+      setNotice('후기가 등록되어 ' + reviewReward + 'P가 적립됐어요.')
+    }
+    setWriting(false)
+    requestAnimationFrame(() => document.querySelector('.review-heading')?.scrollIntoView({ block: 'center' }))
   }
 
   return <section className="reviews">
     <div className="review-heading">
       <h2>직접 살아본 수정이의 이야기</h2>
     </div>
-    {mine && <div className="review-card own-review">
-      {saved && <p role="status">후기가 등록되어 {reviewReward}P가 적립됐어요.</p>}
+    {notice && <p role="status">{notice}</p>}
+    {typeof mine === "object" && <div className="review-card own-review">
       <b>내 후기</b> · <small>{mine.period} 거주</small>
       <p>{mine.text}</p>
       <small>{criteria.map((label, i) => label + ' ' + mine.scores[i]).join(' · ')}</small>
@@ -42,7 +118,7 @@ export default function Reviews({ id, own, account, setAccount }: Props) {
     {!count && !mine ? (
       <div className="review-gate">
         아직 등록된 후기가 없어요
-        <button className="review-primary" onClick={() => setWriting(true)}>첫 후기 쓰고 {reviewReward}P 받기</button>
+        {canWrite && <button className="review-primary" onClick={() => setWriting(true)}>첫 후기 쓰고 {reviewReward}P 받기</button>}
       </div>
     ) : <>
       나한테 중요한 기준 (여러 개 선택)
@@ -66,7 +142,14 @@ export default function Reviews({ id, own, account, setAccount }: Props) {
           {score.toFixed(1)}
         </div>)}
       </div>
-      {group && (unlocked ? <>
+      {list && unlocked && list.reviews.map(row =>
+        <div key={row.reviewId} className="review-card">
+          <b>{row.isMine ? '내 후기' : row.nickname}</b>
+          {row.periodStart && row.periodEnd && <small> · {row.periodStart}~{row.periodEnd} 거주</small>}
+          <p>{row.comment}</p>
+          <small>{scoreValues(row.scores).map((score, i) => criteria[i] + ' ' + score).join(' · ')}</small>
+        </div>)}
+      {group && unlocked && <>
         <div className="review-summary">
           <h3>후기 요약</h3>
           {criteria.map((label, i) => (!selected.length || selected.includes(i)) &&
@@ -81,35 +164,34 @@ export default function Reviews({ id, own, account, setAccount }: Props) {
         {group.comments.length > 2 && <button className="review-more" onClick={() => setShowAll(!showAll)}>
           {showAll ? '접기 ∧' : '후기 ' + (group.comments.length - 2) + '개 더 보기 ∨'}
         </button>}
-      </> : <div className="review-gate">
+      </>}
+      {!unlocked && count > 0 && <div className="review-gate">
         <img src="/figma/review-lock.svg" alt="" />
         {mine ? '다른 실거주 후기가 잠겨있어요' : '실거주 후기가 잠겨있어요'}
-        {group.noiseWarnings > 0 && <small>⚠ 방음 주의 후기 {group.noiseWarnings}건이 있어요</small>}
-        {insufficient && <p role="alert">포인트가 부족해요. 열람하려면 {unlockCost - account.points}P가 더 필요해요.</p>}
-        <button className="review-primary" disabled={insufficient}
-          onClick={() => confirm.current?.showModal()}>{unlockCost}P로 후기 보기</button>
+        {list?.teaser && <small>{list.teaser}</small>}
+        {unlockError && <p role="alert">{unlockError}</p>}
+        {group && group.noiseWarnings > 0 && <small>⚠ 방음 주의 후기 {group.noiseWarnings}건이 있어요</small>}
+        {insufficient && <p role="alert">포인트가 부족해요. 열람하려면 {cost - account.points}P가 더 필요해요.</p>}
+        <button className="review-primary" disabled={insufficient || unlocking || !canWrite}
+          onClick={() => confirm.current?.showModal()}>{cost}P로 후기 보기</button>
         <dialog className="review-confirm" ref={confirm} aria-label="후기 열람">
           <div className="review-heading">
             <h2>후기 열람</h2>
             <button aria-label="닫기" onClick={() => confirm.current?.close()}><img src="/figma/close.svg" alt="" /></button>
           </div>
           <div className="lock-circle"><img src="/figma/review-lock.svg" alt="" /></div>
-          <h2>{unlockCost}P를 사용해 후기를 열람할까요?</h2>
+          <h2>{cost}P를 사용해 후기를 열람할까요?</h2>
           <div className="review-balance">보유 포인트 <b>{account.points}P</b></div>
           <p>이 매물의 모든 실거주 후기를 볼 수 있어요.</p>
           <div className="review-actions">
             <button onClick={() => confirm.current?.close()}>취소</button>
-            <button className="review-primary" onClick={approve}>열람하기</button>
+            <button className="review-primary" disabled={unlocking} onClick={approve}>열람하기</button>
           </div>
         </dialog>
-      </div>)}
+      </div>}
     </>}
-    {!mine && <button className="review-write" onClick={() => setWriting(true)}>후기 작성</button>}
-    {writing && <ReviewForm id={id} onClose={() => setWriting(false)} onSaved={updated => {
-      setAccount(updated)
-      setWriting(false)
-      setSaved(true)
-      requestAnimationFrame(() => document.querySelector('.review-heading')?.scrollIntoView({ block: 'center' }))
-    }} />}
+    {!canWrite ? <Link className="primary" to="/login">로그인하고 후기 이용하기</Link>
+      : !mine && <button className="review-write" onClick={() => setWriting(true)}>후기 작성</button>}
+    {writing && <ReviewForm onClose={() => setWriting(false)} onSave={save} />}
   </section>
 }

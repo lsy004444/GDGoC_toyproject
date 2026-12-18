@@ -1,9 +1,13 @@
-import { remoteAuth } from './api/session'
+import { remoteListings } from './api/listings'
+import { getMe, type Me } from './api/me'
+import { authError } from './api/auth'
+import { typeLabels } from './listingTypes'
+import { remoteAuth, readSession, campusId } from './api/session'
 import { useNickname } from './useNickname'
 import { NicknameField } from './NicknameField'
-import { useAccount } from './accountStore'
+import { syncUser, useAccount } from './accountStore'
 import { Heading, CampusPicker } from './Shared'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { type Profile } from './mocks/auth'
 import { type Listing } from './mocks/listings'
@@ -55,6 +59,26 @@ function Activity({ item, review }: { item: Listing; review?: WrittenReview }) {
   </Link>
 }
 
+function ServerActivity({ me, reviews }: { me: Me; reviews: boolean }) {
+  if (reviews) return me.myReviews.length ? me.myReviews.map(row =>
+    <Link className="my-item server-review" key={row.reviewId} to={'/listings/' + row.listingId + '?tab=reviews'}>
+      <span><strong>{row.listingTitle}</strong><span>{row.comment}</span>
+        <small>{row.createdAt.slice(0, 10)}</small></span>
+      <img src="/figma/next.svg" alt="" />
+    </Link>) : <p>아직 작성한 후기가 없어요.</p>
+  return me.myListings.length ? me.myListings.map(row =>
+    <Link key={row.listingId} className="my-item" data-completed={row.status === 'COMPLETED'}
+      to={'/listings/' + row.listingId}>
+      <img className="thumb" src={row.thumbnailUrl || '/figma/house-placeholder.svg'} alt="" />
+      <span><strong>{row.deposit.toLocaleString('ko-KR')} / {row.rent} <small>만원</small></strong>
+        <span>{row.title}</span>
+        <small>{typeLabels[row.type]} · {campusId(row.campus) === 'sujeong' ? '수정' : '운정그린'} 정문 도보 약 {row.walkMinutes}분</small>
+        <span className="my-badge">{row.status === 'COMPLETED' ? '거래 완료' : '거래중'}</span>
+      </span>
+      <img src="/figma/next.svg" alt="" />
+    </Link>) : <p>아직 등록한 매물이 없어요.</p>
+}
+
 const tabs = [
   { id: 'listings', title: '내가 쓴 매물', empty: '아직 등록한 매물이 없어요.' },
   { id: 'reviews', title: '내가 쓴 후기', empty: '아직 작성한 후기가 없어요.' },
@@ -65,8 +89,28 @@ export default function MyPage({ items, editing = false }: { items: Listing[]; e
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const { email, profile, account, logout } = useAccount()
+  const [me, setMe] = useState<Me>()
+  const [failure, setFailure] = useState('')
+  const [retry, setRetry] = useState(0)
+  const server = remoteAuth && remoteListings
+  useEffect(() => {
+    const session = server ? readSession() : null
+    if (!session || !email) return
+    const controller = new AbortController()
+    getMe(controller.signal).then(data => {
+      if (controller.signal.aborted || session.accessToken !== readSession()?.accessToken) return
+      if (data.userId !== session.user.userId || data.email.toLowerCase() !== email.toLowerCase()) throw new Error('로그인 계정을 확인해주세요.')
+      const { point, nickname, campus } = data
+      syncUser(session.accessToken, { point, nickname, campus })
+      setMe(data)
+    }).catch(error => {
+      if (!controller.signal.aborted) setFailure(authError(error))
+    })
+    return () => controller.abort()
+  }, [server, email, retry])
   if (remoteAuth && editing) return <Navigate to="/me" replace />
   if (!email || !profile) return <Navigate to="/login" replace />
+  const current = me?.email.toLowerCase() === email.toLowerCase() ? me : undefined
   const tab = tabs.find(t => t.id === params.get('tab')) ?? tabs[0]
   const mine = items.filter(item => tab.id === 'reviews' ? account.written[item.id]
     : tab.id === 'listings' && item.userData?.owner === email)
@@ -76,7 +120,7 @@ export default function MyPage({ items, editing = false }: { items: Listing[]; e
     {editing ? <ProfileForm key={email} email={email} profile={profile} /> : <>
       <section className="my-profile">
         <img src="/figma/profile.png" alt="" />
-        <div><h2>{profile.nickname}</h2><small>{email}</small>
+        <div><h2>{profile.nickname}</h2><small>{current?.email ?? email}</small>
           <small>주 캠퍼스 ・ {profile.campus === 'sujeong' ? '수정' : '운정그린'}</small></div>
         {!remoteAuth && <Link to="/me/edit">정보 수정</Link>}
       </section>
@@ -84,9 +128,16 @@ export default function MyPage({ items, editing = false }: { items: Listing[]; e
       <nav aria-label="나의 활동">{tabs.map(t =>
         <Link key={t.id} to={'?tab=' + t.id} replace aria-current={t === tab ? 'page' : undefined}>{t.title}</Link>)}</nav>
       <section className="my-activity">
-        {mine.map(item => <Activity key={item.id} item={item}
-          review={tab.id === 'reviews' ? account.written[item.id] : undefined} />)}
-        {!mine.length && <p>{tab.empty}</p>}
+        {server && tab.id !== 'favorites' ? current ? <ServerActivity me={current} reviews={tab.id === 'reviews'} />
+          : failure ? <p role="alert">{failure} <button onClick={() => {
+            setFailure('')
+            setRetry(n => n + 1)
+          }}>다시 시도</button></p> : <p role="status">내 정보를 불러오는 중이에요.</p>
+          : <>
+            {mine.map(item => <Activity key={item.id} item={item}
+              review={tab.id === 'reviews' ? account.written[item.id] : undefined} />)}
+            {!mine.length && <p>{tab.empty}</p>}
+          </>}
       </section>
       <button className="my-logout" onClick={() => { logout(); navigate('/login', { replace: true }) }}>로그아웃</button>
     </>}
