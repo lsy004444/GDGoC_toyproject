@@ -25,6 +25,29 @@ export async function createListing(body: CreateListing) {
   return listingId
 }
 
+type Editable = Omit<CreateListing, 'address' | 'lat' | 'lng' | 'campus'>
+
+export async function updateListing(item: Listing, next: Editable) {
+  if (!item.isMine || !/^\d+$/.test(item.id)) throw new Error('수정할 수 없는 매물이에요.')
+  const changes: Partial<Editable> = {}
+  if (next.title !== item.title) changes.title = next.title
+  if (next.type !== typeCode(item.type)) changes.type = next.type
+  if (next.deposit !== item.deposit) changes.deposit = next.deposit
+  if (next.rent !== item.rent) changes.rent = next.rent
+  if (next.moveInImmediately !== item.moveInImmediately) changes.moveInImmediately = next.moveInImmediately
+  if (!next.moveInImmediately && next.moveInDate !== item.moveInDate) changes.moveInDate = next.moveInDate
+  if (next.description !== item.description) changes.description = next.description
+  if (next.contactLink !== item.openChatUrl) changes.contactLink = next.contactLink
+  if (JSON.stringify(next.tags) !== JSON.stringify(item.tags)) changes.tags = next.tags
+  if (JSON.stringify(next.images) !== JSON.stringify(item.images)) changes.images = next.images
+  if (!Object.keys(changes).length) return item.id
+
+  const result = await api.patch<ApiResponse<{ listingId: number; walkMinutes: number }>>(
+    listingsPath + '/' + item.id, changes, { requiresAuth: true })
+  if (String(unwrap(result.data).listingId) !== item.id) throw new Error('수정된 매물 번호를 확인해주세요.')
+  return item.id
+}
+
 type ListItem = {
   listingId: number; title: string; type: ListingType; deposit: number; rent: number
   thumbnailUrl: string | null; lat: number; lng: number; campus: CampusCode

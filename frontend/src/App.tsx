@@ -202,19 +202,19 @@ function ListingDetail({ items }: { items: Listing[] }) {
       {item.status === 'COMPLETED'
         ? <div className="contact-bar completed-bar"><small>거래 완료된 매물이에요</small>
             <button className="contact" disabled>작성자에게 연락하기</button></div>
-        : item.isMine ? null : item.userData?.owner === ownerId()
+        : item.isMine || item.userData?.owner === ownerId()
         ? <div className="contact-bar"><Link className="contact edit-link" to={'/listings/' + item.id + '/edit'}>수정하기</Link></div>
         : <ListingContact key={"contact-" + item.id} url={item.openChatUrl} />}
     </main>
   )
 }
 
-function RemoteDetailRoute() {
+function RemoteDetailRoute({ editing = false }: { editing?: boolean }) {
   const { listingId } = useParams()
-  return listingId && <RemoteDetail key={listingId} id={listingId} />
+  return listingId && <RemoteDetail key={listingId + (editing ? '/edit' : '')} id={listingId} editing={editing} />
 }
 
-function RemoteDetail({ id }: { id: string }) {
+function RemoteDetail({ id, editing }: { id: string; editing: boolean }) {
   const [items, setItems] = useState<Listing[]>()
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -227,7 +227,8 @@ function RemoteDetail({ id }: { id: string }) {
     return () => controller.abort()
   }, [id])
   if (failed) return <LoadError />
-  return items ? <ListingDetail items={items} /> : <p role="status">매물 상세를 불러오는 중이에요.</p>
+  if (!items) return <p role="status">매물 상세를 불러오는 중이에요.</p>
+  return editing ? <ListingCreate items={items} /> : <ListingDetail items={items} />
 }
 
 function LoadError() {
@@ -290,6 +291,7 @@ export default function App() {
       <Route path="/signup/complete" element={<SignupComplete />} />
       {remoteListings && <>
         <Route path="/listings/:listingId" element={<RemoteDetailRoute />} />
+        <Route path="/listings/:listingId/edit" element={<RemoteDetailRoute editing />} />
       </>}
       {remoteListings && <Route path="/listings/new" element={<RemoteCreateRoute />} />}
       <Route path="*" element={<ListingRoutes />} />
