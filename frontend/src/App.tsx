@@ -2,7 +2,7 @@ import { readSession, remoteAuth } from './api/session'
 import { DialogHeading } from './Shared'
 import ListingMenu from './ListingMenu'
 import FilterSheet from './FilterSheet'
-import { fetchDetail, fetchListings, localListings, remoteListings } from './api/listings'
+import { deleteListing, fetchDetail, fetchListings, localListings, remoteListings } from './api/listings'
 import { ownerId } from './mocks/listingStore'
 import { refreshAccount, useAccount } from './accountStore'
 import MyPage from './MyPage'
@@ -14,7 +14,7 @@ import { reviewReward, reviews } from './mocks/reviews'
 import ResultsSheet from './ResultsSheet'
 import ListingMap, { type Viewport } from './ListingMap'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { BrowserRouter, Link, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { campuses, type Campus, type Listing } from './mocks/listings'
 import './App.css'
 
@@ -156,6 +156,7 @@ function ListingContact({ url }: { url?: string }) {
 }
 
 function ListingDetail({ items }: { items: Listing[] }) {
+  const navigate = useNavigate()
   const { account, setAccount, email: accountEmail } = useAccount()
   const { listingId } = useParams()
   const location = useLocation()
@@ -169,7 +170,14 @@ function ListingDetail({ items }: { items: Listing[] }) {
   return (
     <main className="listing-detail">
       <header><Link aria-label="지도로 돌아가기" to={campusPath(item.campusId)}><Icon name="back" /></Link>
-        <h1>매물 상세</h1><Icon name="heart" />{!item.isMine && <ListingMenu key={item.id} id={item.id} own={item.userData?.owner === ownerId()} />}</header>
+        <h1>매물 상세</h1><Icon name="heart" />
+        <ListingMenu key={item.id} id={item.id} own={remoteListings ? !!item.isMine : item.userData?.owner === ownerId()}
+          completed={item.status === 'COMPLETED'}
+          onDelete={remoteListings && item.isMine ? async () => {
+            await deleteListing(item.id)
+            navigate(campusPath(item.campusId), { replace: true })
+          } : undefined} />
+      </header>
       <div className="detail-gallery">
         {item.status === 'COMPLETED' && <span className="completed-badge">거래 완료</span>}
         <div className="detail-photos">

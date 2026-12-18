@@ -10,6 +10,13 @@ import type { Viewport } from '../ListingMap'
 export const remoteListings = import.meta.env.VITE_LISTING_SOURCE === 'api'
 export const listingsPath = import.meta.env.VITE_LISTINGS_PATH?.trim().replace(/\/+$/, '') || '/listings'
 
+export async function deleteListing(id: string) {
+  if (!/^\d+$/.test(id)) throw new Error('매물 번호를 확인해주세요.')
+  const result = await api.delete<{ success: boolean; message?: string }>(
+    listingsPath + '/' + id, { requiresAuth: true })
+  if (result.data?.success !== true) throw new Error('매물 삭제에 실패했어요.')
+}
+
 type CreateListing = {
   title: string; type: ListingType; deposit: number; rent: number
   moveInDate: string | null; moveInImmediately: boolean

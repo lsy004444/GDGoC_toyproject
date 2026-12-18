@@ -10,6 +10,14 @@ dialog.report { inset: 0; margin: auto; height: fit-content; max-height: calc(10
 .report textarea { display: block; width: 100%; height: 96px; padding: 12px; border-radius: 8px; border: 1px solid #d4d4d4; font: inherit; resize: vertical; margin-bottom: 20px }
 .report [role=alert] { color: #a12c21 }
 .report .primary { width: 100% }
+.delete-action, .delete-confirm [role=alert] { color: #ac3026 }
+dialog.delete-confirm { inset: 0; margin: auto; height: fit-content; padding: 22px; text-align: left; white-space: normal }
+.delete-confirm h2 { font-size: 18px }
+.delete-confirm p { margin-top: 12px; font-size: 14px; line-height: 1.55; font-weight: 400; word-break: keep-all }
+.delete-confirm > div { display: flex; gap: 10px; margin-top: 20px }
+.delete-confirm button { flex: 1; min-height: 44px; border-radius: 8px; background: #f3f3f3; font-size: 15px }
+.delete-confirm button:last-child { background: #ac3026; color: white }
+.delete-confirm button:disabled { opacity: .65 }
 @media (max-height: 680px) {
   .report form { padding: 14px }
   .report fieldset { margin: 8px 0 }

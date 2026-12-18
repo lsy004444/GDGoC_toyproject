@@ -49,7 +49,13 @@ function Report({ id, finish }: { id: string; finish: (submitted: boolean) => vo
   </dialog>
 }
 
-export default function ListingMenu({ id, own }: { id: string; own: boolean }) {
+type MenuProps = { id: string; own: boolean; completed: boolean; onDelete?: () => Promise<void> }
+
+export default function ListingMenu({ id, own, completed, onDelete }: MenuProps) {
+  const confirm = useRef<HTMLDialogElement>(null)
+  const pending = useRef(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState('')
   const menu = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const [reporting, setReporting] = useState(false)
@@ -58,6 +64,20 @@ export default function ListingMenu({ id, own }: { id: string; own: boolean }) {
   function close() {
     menu.current?.hidePopover()
     trigger.current?.focus()
+  }
+
+  async function remove() {
+    if (!onDelete || pending.current || !confirm.current?.open) return
+    pending.current = true
+    setDeleting(true)
+    setError('')
+    try {
+      await onDelete()
+    } catch {
+      pending.current = false
+      setDeleting(false)
+      setError('삭제하지 못했어요. 로그인과 연결 상태를 확인한 뒤 다시 시도해주세요.')
+    }
   }
 
   async function share() {
@@ -77,11 +97,29 @@ export default function ListingMenu({ id, own }: { id: string; own: boolean }) {
       event.currentTarget.style.top = rect.bottom - 2 + 'px'
       event.currentTarget.style.right = Math.max(12, window.innerWidth - rect.right) + 'px'
     }}>
-      {own ? <Link to={'/listings/' + id + '/edit'}>수정하기</Link> : <>
+      {own ? <>
+        {(!completed || !onDelete) && <Link to={'/listings/' + id + '/edit'}>수정하기</Link>}
+        {onDelete && <button className="delete-action" onClick={() => {
+          close()
+          setError('')
+          confirm.current?.showModal()
+        }}>삭제하기</button>}
+      </> : <>
         <button onClick={() => { close(); setNotice(''); setReporting(true) }}>신고하기</button>
         <button onClick={share}>공유하기</button>
       </>}
     </div>
+    {onDelete && <dialog className="delete-confirm" ref={confirm} aria-labelledby="delete-title"
+      aria-describedby="delete-warning" onCancel={event => { if (pending.current) event.preventDefault() }}
+      onClose={() => trigger.current?.focus()}>
+      <h2 id="delete-title">매물을 삭제할까요?</h2>
+      <p id="delete-warning">이 매물의 후기와 열람 기록도 함께 삭제돼요. 삭제한 뒤에는 되돌릴 수 없어요.</p>
+      {error && <p role="alert">{error}</p>}
+      <div>
+        <button disabled={deleting} onClick={() => confirm.current?.close()}>취소</button>
+        <button disabled={deleting} onClick={remove}>{deleting ? '삭제 중…' : '삭제 확인'}</button>
+      </div>
+    </dialog>}
     {reporting && <Report id={id} finish={submitted => {
       setReporting(false)
       trigger.current?.focus()
