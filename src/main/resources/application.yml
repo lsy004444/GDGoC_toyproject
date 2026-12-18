@@ -13,3 +13,6 @@ spring:
 
 ai:
   base-url: http://localhost:8000
+
+jwt:
+  expiration-sec: 604800

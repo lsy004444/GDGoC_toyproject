@@ -1,0 +1,119 @@
+package com.daebangeo.domain.listing.entity;
+
+import com.daebangeo.domain.user.entity.Campus;
+import com.daebangeo.domain.user.entity.User;
+import jakarta.persistence.*;
+import lombok.*;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Listing {
+
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @Column(nullable = false, length = 50)
+    private String title;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ListingType type;
+
+    private int deposit;
+    private int rent;
+
+    private LocalDate moveInDate;
+    private boolean moveInImmediately;
+
+    @Column(nullable = false)
+    private String address;
+
+    private double lat;
+    private double lng;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Campus campus;
+
+    private int walkMinutes;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Column(nullable = false)
+    private String contactLink;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ListingStatus status;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private AiStatus aiStatus;
+
+    @Column(columnDefinition = "JSON")
+    private String aiReasons;
+
+    private int reportCount;
+
+    @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("sortOrder ASC")
+    private List<ListingImage> images = new ArrayList<>();
+
+    @ElementCollection
+    @CollectionTable(name = "listing_tags", joinColumns = @JoinColumn(name = "listing_id"))
+    @Column(name = "name")
+    private List<String> tags = new ArrayList<>();
+
+    @CreationTimestamp
+    private LocalDateTime createdAt;
+
+    @UpdateTimestamp
+    private LocalDateTime updatedAt;
+
+    @Builder
+    public Listing(User user, String title, ListingType type, int deposit, int rent,
+                   LocalDate moveInDate, boolean moveInImmediately, String address,
+                   double lat, double lng, Campus campus, int walkMinutes,
+                   String description, String contactLink, List<String> tags) {
+        this.user = user;
+        this.title = title;
+        this.type = type;
+        this.deposit = deposit;
+        this.rent = rent;
+        this.moveInDate = moveInDate;
+        this.moveInImmediately = moveInImmediately;
+        this.address = address;
+        this.lat = lat;
+        this.lng = lng;
+        this.campus = campus;
+        this.walkMinutes = walkMinutes;
+        this.description = description;
+        this.contactLink = contactLink;
+        this.tags = tags != null ? new ArrayList<>(tags) : new ArrayList<>();
+        this.status = ListingStatus.ACTIVE;
+        this.aiStatus = AiStatus.OK;
+    }
+
+    public void replaceImages(List<String> urls) {
+        this.images.clear();
+        for (int i = 0; i < urls.size(); i++) {
+            this.images.add(new ListingImage(this, urls.get(i), i));
+        }
+    }
+
+    public void changeStatus(ListingStatus status) { this.status = status; }
+
+    public boolean isOwner(Long userId) { return this.user.getId().equals(userId); }
+}
