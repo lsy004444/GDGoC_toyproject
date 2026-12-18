@@ -24,7 +24,7 @@ class DraftResponse(BaseModel):
     type: Optional[Literal["TRANSFER", "SHORT_2W", "SHORT_1M", "SHORT_3M", "ROOMMATE"]] = None
     # 유형: 양도 / 단기 2주 이하 / 단기 2주~1달 / 단기 1달~3달 / 룸메
     deposit: Optional[int] = None  # 보증금 (만원)
-    monthlyRent: Optional[int] = None  # 월세 (만원)
+    rent: Optional[int] = None  # 월세 (만원)
     availableFrom: Optional[str] = None  # 입주 가능일 "YYYY-MM"
     tags: List[str] = []  # 태그
     description: Optional[str] = None  # 설명

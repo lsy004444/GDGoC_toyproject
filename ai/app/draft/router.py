@@ -19,7 +19,7 @@ log = logging.getLogger("uvicorn.error")
 PROMPT = (Path(__file__).parent / "draft.txt").read_text(encoding="utf-8")
 
 # 메모에 없으면 null이 될 수 있는 칸. missingFields는 AI 답 대신 이 목록으로 직접 계산해요.
-FILLABLE_FIELDS = ["type", "deposit", "monthlyRent", "availableFrom"]
+FILLABLE_FIELDS = ["type", "deposit", "rent", "availableFrom"]
 TITLE_MAX = 20
 
 

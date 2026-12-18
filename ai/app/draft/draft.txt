@@ -9,7 +9,7 @@
 - availableFrom은 입주 가능한 달, "YYYY-MM" 형식. 메모에 달이 적혀 있을 때만 채워. 연도가 없으면 오늘 이후 가장 가까운 해로 정해.
   "방학", "다음 학기", "곧"처럼 달이 정확하지 않으면 null로 둬.
 - missingFields에는 아래 4개 중 null로 둔 필드 이름만 넣어. 다른 이름은 쓰지 마.
-  type, deposit, monthlyRent, availableFrom
+  type, deposit, rent, availableFrom
 - tags는 메모에 나온 특징만 짧게. 가능하면 "채광 좋음", "벌레 없음", "방음 약함", "풀옵션"처럼 써.
 - title은 공백 포함 20자 이내 한 줄 소개. 메모에 있는 정보만 써. type이 null이면 "양도", "단기", "룸메" 같은 말을 넣지 마.
 - description은 2~3문장, "~해요" 말투(예: "가까워요", "들어요", "있어요"). 메모에 있는 장점과 아쉬운 점을 솔직하게 써.
@@ -17,7 +17,7 @@
 - 전화번호, 카카오톡 아이디, 링크, 상세 주소(동·호수)는 어디에도 넣지 마.
 
 답 형식:
-{"title": "", "type": "", "deposit": 0, "monthlyRent": 0, "availableFrom": "", "tags": [], "description": "", "missingFields": []}
+{"title": "", "type": "", "deposit": 0, "rent": 0, "availableFrom": "", "tags": [], "description": "", "missingFields": []}
 
 오늘 날짜: {today}
 메모: {memo}

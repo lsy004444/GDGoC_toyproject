@@ -5,19 +5,19 @@
 - 기준 칩 5개를 한 번에 요약해서, 사용자가 칩을 바꿔도 AI를 다시 부르지 않아요.
 - 적합도 %는 별점으로 계산하므로(백엔드) 여기에는 없어요.
 """
-from typing import Dict, List, Literal
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel
 
 # 기준 칩 5개: 방음, 벌레, 채광, 수압, 집주인
-Criterion = Literal["NOISE", "BUGS", "SUNLIGHT", "WATER", "LANDLORD"]
+Criterion = Literal["soundproof", "bug", "sunlight", "water", "landlord"]  # 백엔드 후기 항목 이름과 같음
 
 
 # ---------- 요청: 백엔드 → AI 서버 ----------
 class ReviewItem(BaseModel):
     reviewId: int
-    content: str  # 한 줄 평 (50자 이내)
-    ratings: Dict[Criterion, int] = {}  # 기준별 별점 1~5, 예: {"NOISE": 3, "BUGS": 5}
+    comment: Optional[str] = None  # 한 줄 평 (50자 이내, 별점만 쓴 후기는 비어 있음)
+    scores: Dict[Criterion, int] = {}  # 기준별 별점 1~5, 예: {"soundproof": 3, "bug": 5}
 
 
 class ReviewSummaryRequest(BaseModel):

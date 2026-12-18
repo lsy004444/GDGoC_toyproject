@@ -10,17 +10,17 @@ from pydantic import BaseModel
 # ---------- 요청: 백엔드 → AI 서버 ----------
 class ListingInfo(BaseModel):
     title: str
-    description: str
+    description: Optional[str] = None  # 설명 없이 등록한 매물도 받음
     type: Optional[str] = None
     deposit: Optional[int] = None  # 만원
-    monthlyRent: Optional[int] = None  # 만원
+    rent: Optional[int] = None  # 만원
     tags: List[str] = []
 
 
 class SimilarListing(BaseModel):
     listingId: int
     title: str
-    description: str
+    description: Optional[str] = None  # 설명 없이 등록한 매물도 받음
 
 
 class Report(BaseModel):
