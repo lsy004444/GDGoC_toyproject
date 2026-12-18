@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
 
 from app.common.gemini import GeminiError, ask_json
-from app.ai.draft.schemas import DraftRequest, DraftResponse
+from app.draft.schemas import DraftRequest, DraftResponse
 
 router = APIRouter(prefix="/ai", tags=["기능 1. 등록 도우미"])
 log = logging.getLogger("uvicorn.error")

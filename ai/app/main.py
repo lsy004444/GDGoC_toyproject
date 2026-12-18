@@ -1,9 +1,9 @@
 """AI 서버 시작점"""
 from fastapi import FastAPI
 
-from app.ai.draft.router import router as draft_router
-from app.ai.listing_check.router import router as listing_check_router
-from app.ai.review_summary.router import router as review_summary_router
+from app.draft.router import router as draft_router
+from app.listing_check.router import router as listing_check_router
+from app.review_summary.router import router as review_summary_router
 
 app = FastAPI(title="성신 매물 공유 AI 서버")
 
