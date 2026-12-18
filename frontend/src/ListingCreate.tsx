@@ -2,6 +2,8 @@ import { CampusPicker } from './Shared'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { types } from './filters'
+import { remoteListings } from './api/listings'
+import { uploadImage } from './api/images'
 import { ownerId, readPhoto, saveListing } from './mocks/listingStore'
 import { campuses, type Listing } from './mocks/listings'
 import { exampleMemo, mockDraft, tagOptions, type DraftFields } from './mocks/listingDraft'
@@ -13,11 +15,12 @@ const actions = {
   success: 'AI로 다시 채우기', error: '다시 시도하기',
 }
 
-type Props = { items: Listing[]; onSaved: (item: Listing) => void }
+type Props = { items?: Listing[]; onSaved?: (item: Listing) => void }
+type Photo = { preview: string; file?: File; url?: string }
 
 export default function ListingCreate(props: Props) {
   const { listingId } = useParams()
-  const item = props.items.find(row => row.id === listingId)
+  const item = props.items?.find(row => row.id === listingId)
   if (listingId && item?.userData?.owner !== ownerId()) {
     return <main className="info">수정할 수 없는 매물이에요. <Link to="/">지도로 돌아가기</Link></main>
   }
@@ -27,7 +30,10 @@ export default function ListingCreate(props: Props) {
 function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
   const data = item?.userData
   const navigate = useNavigate()
-  const [photos, setPhotos] = useState(data?.photos ?? [])
+  const [photos, setPhotos] = useState<Photo[]>(() =>
+    (data?.photos ?? []).map(url => ({ preview: url, url })))
+  const upload = useRef<AbortController | null>(null)
+  const pending = photos.filter(photo => !photo.url)
   const [reading, setReading] = useState(false)
   const [photoError, setPhotoError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -38,16 +44,42 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
   const [endDate, setEndDate] = useState(data?.endDate ?? '')
   const [link, setLink] = useState(item?.openChatUrl ?? '')
 
+  async function sendPhotos(batch: Photo[]) {
+    const controller = new AbortController()
+    upload.current = controller
+    setReading(true)
+    try {
+      for (const photo of batch) {
+        if (!photo.file || photo.url) continue
+        const url = await uploadImage(photo.file, controller.signal)
+        setPhotos(current => current.map(p => p === photo ? { preview: p.preview, url } : p))
+      }
+    } catch {
+      // 성공한 사진은 URL을 유지하고 나머지 원본만 다시 전송한다.
+      if (!controller.signal.aborted) setPhotoError('사진 업로드가 중단됐어요. 로그인과 연결 상태를 확인해주세요.')
+    } finally {
+      upload.current = null
+      setReading(false)
+    }
+  }
+
   async function addPhotos(input: HTMLInputElement) {
     const files = Array.from(input.files ?? [])
     input.value = ''
     if (files.length + photos.length > 10) return setPhotoError('사진은 최대 10장까지 추가할 수 있어요.')
     if (files.some(file => !file.type.startsWith('image/'))) return setPhotoError('이미지 파일을 선택해주세요.')
+    if (remoteListings && files.some(file => !/\.jpe?g$|\.png$/i.test(file.name) || !file.size || file.size >= 10 * 1024 * 1024)) {
+      return setPhotoError('10MB 미만의 비어 있지 않은 JPG, JPEG, PNG 사진을 선택해주세요.')
+    }
     setReading(true)
     setPhotoError('')
     try {
-      const added = await Promise.all(files.map(readPhoto))
+      const added = await Promise.all(files.map(async file => {
+        const preview = await readPhoto(file)
+        return remoteListings ? { preview, file } : { preview, url: preview }
+      }))
       setPhotos(current => [...current, ...added])
+      if (remoteListings && !pending.length) await sendPhotos(added)
     } catch {
       setPhotoError('사진을 읽지 못했어요. 다시 선택해주세요.')
     } finally {
@@ -74,7 +106,10 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
 
   useEffect(() => {
     window.scrollTo(0, 0)
-    return () => window.clearTimeout(timer.current)
+    return () => {
+      window.clearTimeout(timer.current)
+      upload.current?.abort()
+    }
   }, [])
 
   function generate() {
@@ -141,7 +176,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (busy || reading || saving) return
+    if (busy || reading || saving || remoteListings || !items || !onSaved) return
     setAttempted(true)
     setSaveError('')
     if (errors.length) {
@@ -150,6 +185,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
     }
     setSaving(true)
     try {
+      const images = photos.map(photo => photo.url ?? photo.preview)
       const sameCampus = item?.campusId === campus.id
       const index = items.filter(row => row.userData && row.campusId === campus.id).length
       const angle = index * 2.4
@@ -157,7 +193,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         id: item?.id ?? crypto.randomUUID(), postedAt: item?.postedAt ?? new Date().toISOString(),
         campusId: campus.id, type, title: fields.title.trim(), description: fields.description.trim(),
         deposit: +fields.deposit, rent: +fields.rent, tags, openChatUrl: link.trim(),
-        photo: photos[0], warning: item?.warning ?? false, minutes: 7,
+        photo: images[0], warning: item?.warning ?? false, minutes: 7,
         status: item?.status ?? 'ACTIVE', aiStatus: item?.aiStatus ?? 'OK',
         moveInImmediately: immediate,
         moveInDate: !immediate && /^\d{4}-\d{2}-\d{2}$/.test(fields.moveIn.trim()) ? fields.moveIn.trim() : null,
@@ -166,7 +202,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         x: sameCampus ? item.x : 50 + Math.cos(angle) * 23,
         y: sameCampus ? item.y : 50 - Math.sin(angle) * 22,
         userData: {
-          owner: ownerId(), address: address.trim(), photos, memo, immediate,
+          owner: ownerId(), address: address.trim(), photos: images, memo, immediate,
           moveIn: fields.moveIn.trim(), endDate: shortTerm ? endDate : '',
         },
       }
@@ -205,13 +241,21 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
       <div>사진 ({photos.length}/10) · 최소 3장
         <div className="photo-strip">
           {photos.length < 10 && <label><img src="/figma/photo-add.svg" alt="" />사진 추가
-            <input type="file" accept="image/*" multiple disabled={reading} onChange={e => addPhotos(e.target)} />
+            <input type="file" accept={remoteListings ? '.jpg,.jpeg,.png' : 'image/*'} multiple disabled={reading} onChange={e => addPhotos(e.target)} />
           </label>}
-          {photos.map((url, i) => <button key={i} type="button" aria-label={i + 1 + '번째 사진 삭제'}
+          {photos.map(({ preview }, i) => <button key={i} type="button" disabled={reading} aria-label={i + 1 + '번째 사진 삭제'}
             onClick={() => { setPhotos(photos.filter((_, j) => j !== i)); setPhotoError('') }}>
-            <img src={url} alt="" /><span>×</span>
+            <img src={preview} alt="" /><span>×</span>
           </button>)}
         </div>
+        {remoteListings && <>
+          {photos.map(({ url }, i) => url && <input key={i} type="hidden" name="images" value={url} />)}
+          <small role="status">{reading ? '사진 업로드 중…' : photos.length
+            ? `업로드 완료 ${photos.length - pending.length}/${photos.length}장` : '사진 선택 시 서버에 업로드돼요. JPG·PNG, 장당 10MB 미만'}
+            {!reading && photos.length < 3 && ' · 3장 이상 필요해요.'}</small>
+          {!reading && pending.length > 0 && <button type="button" className="retry-images"
+            onClick={() => { setPhotoError(''); void sendPhotos(pending) }}>남은 사진 {pending.length}장 다시 업로드</button>}
+        </>}
         {photoError && <small role="alert">{photoError}</small>}
       </div>
       {field('title', '제목', '매물을 한 줄로 소개해주세요')}
@@ -256,8 +300,8 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         {attempted && errors.map(error => <div key={String(error)}>{error}</div>)}
         {saveError}
       </div>
-      <div className="contact-bar"><button className="contact" disabled={busy || reading || saving}>
-        {saving ? '저장 중…' : item ? '수정 완료' : '등록하기'}</button></div>
+      <div className="contact-bar"><button className="contact" disabled={remoteListings || busy || reading || saving}>
+        {remoteListings ? '매물 등록 API 연결 예정' : saving ? '저장 중…' : item ? '수정 완료' : '등록하기'}</button></div>
     </form>
   </main>
 }

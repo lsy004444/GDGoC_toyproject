@@ -103,7 +103,7 @@ function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters:
             <Icon name="next" />
           </button>)}
       </ResultsSheet>
-      {!remoteListings && <Link className="create-link" to={'/listings/new?campus=' + campus.id}>
+      {(!remoteListings || remoteAuth) && <Link className="create-link" to={remoteListings && !loggedIn ? '/login' : '/listings/new?campus=' + campus.id}>
         <Icon name="plus" /> 등록
       </Link>}
       <dialog className="listing-preview" ref={dialog} aria-label="매물 미리보기" onClose={() => setSelectedId(undefined)}
@@ -262,12 +262,16 @@ function ListingRoutes() {
     <Route path="/me/edit" element={<MyPage items={items} editing />} />
     <Route path="/" element={<MapPage listings={items} filters={filters} onApply={setFilters} />} />
     {!remoteListings && <>
-      <Route path="/listings/:listingId" element={<ListingDetail items={items} />} />
       <Route path="/listings/new" element={<ListingCreate items={items} onSaved={onSaved} />} />
+      <Route path="/listings/:listingId" element={<ListingDetail items={items} />} />
       <Route path="/listings/:listingId/edit" element={<ListingCreate items={items} onSaved={onSaved} />} />
     </>}
     <Route path="*" element={<Link to="/">지도로 돌아가기</Link>} />
   </Routes>
+}
+
+function RemoteCreateRoute() {
+  return readSession() ? <ListingCreate /> : <Link to="/login">사진 업로드를 위해 로그인해주세요.</Link>
 }
 
 export default function App() {
@@ -285,9 +289,9 @@ export default function App() {
       <Route path="/signup" element={<Signup />} />
       <Route path="/signup/complete" element={<SignupComplete />} />
       {remoteListings && <>
-        <Route path="/listings/new" element={<Link to="/">조회 전용 모드 · 지도로 돌아가기</Link>} />
         <Route path="/listings/:listingId" element={<RemoteDetailRoute />} />
       </>}
+      {remoteListings && <Route path="/listings/new" element={<RemoteCreateRoute />} />}
       <Route path="*" element={<ListingRoutes />} />
     </Routes>
   </BrowserRouter>
