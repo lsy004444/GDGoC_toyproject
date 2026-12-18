@@ -150,3 +150,10 @@ footer { border-top: 1px solid #eee; margin-top: 20px; padding: 16px 0 }
 
 .primary { height: 44px; display: grid; place-items: center; background: #7455a0; color: white; border-radius: 8px }
 .primary:hover { background: #634689; color: white }
+
+.detail-gallery { position: relative }
+.completed-badge { position: absolute; top: 16px; left: 16px; padding: 8px 12px; border-radius: 6px; color: white; background: #262626 }
+.listing-detail:has(.completed-bar) { padding-bottom: calc(var(--bar-height) + 30px) }
+.completed-bar { display: grid; gap: 8px; text-align: center }
+.completed-bar button:disabled { opacity: .55 }
+.reward-link { display: block; text-align: center; padding: 14px; margin-bottom: 16px; border: 1px solid #aa98c6; border-radius: 12px }

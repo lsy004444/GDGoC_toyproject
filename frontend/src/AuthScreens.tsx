@@ -2,9 +2,12 @@ import { useNickname } from './useNickname'
 import { NicknameField } from './NicknameField'
 import { useAccount } from './accountStore'
 import { Heading, CampusPicker } from './Shared'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { mailError, schoolMail, sendMockCode } from './mocks/auth'
+import SchoolVerification from './SchoolVerification'
+import * as service from './api/auth'
+import { remoteAuth, campusCode } from './api/session'
+import { mailError, schoolMail } from './mocks/auth'
 import { type Campus } from './mocks/listings'
 import './AuthScreens.css'
 
@@ -13,16 +16,24 @@ function home(campus?: Campus['id']) {
 }
 
 export function Login() {
-  const login = useAccount(state => state.login)
+  const { login, signIn } = useAccount()
   const navigate = useNavigate()
   const [error, setError] = useState('')
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [busy, setBusy] = useState(false)
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const data = new FormData(event.currentTarget)
     const email = String(data.get('email')).trim().toLowerCase()
     if (!schoolMail.test(email)) return setError(mailError)
     if (!data.get('password')) return setError('비밀번호를 입력해 주세요.')
-    navigate(home(login(email, data.has('keep'))))
+    setBusy(true)
+    try {
+      const keep = data.has('keep')
+      const campus = remoteAuth ? signIn(email, await service.login(email, String(data.get('password'))), keep) : login(email, keep)
+      navigate(home(campus))
+    } catch (e) { setError(service.authError(e)) }
+    finally { setBusy(false) }
   }
   return <main className="auth">
     <Heading title="로그인" back="/" />
@@ -36,86 +47,18 @@ export function Login() {
       <label>비밀번호<input name="password" type="password" placeholder="비밀번호를 입력해주세요" /></label>
       <label className="check"><input type="checkbox" name="keep" />로그인 유지</label>
       {error && <small role="alert">{error}</small>}
-      <button className="primary">로그인</button>
+      <button className="primary" disabled={busy}>로그인</button>
       <Link to="/signup">아직 계정이 없나요? 회원가입</Link>
-      <small>화면 확인용 로그인이에요.<br />실제 메일 인증은 진행되지 않아요.</small>
+      {!remoteAuth && <small>화면 확인용 로그인이에요.<br />실제 메일 인증은 진행되지 않아요.</small>}
     </form>
   </main>
-}
-
-function SchoolVerification({ onVerified }: { onVerified: (email: string) => void }) {
-  const [email, setEmail] = useState('')
-  const [challenge, setChallenge] = useState<ReturnType<typeof sendMockCode>>()
-  const [code, setCode] = useState('')
-  const [error, setError] = useState('')
-  const [verified, setVerified] = useState(false)
-  const [now, setNow] = useState(Date.now)
-  const remaining = challenge ? Math.max(0, Math.ceil((challenge.expires - now) / 1000)) : 0
-  const running = !!challenge && !verified && remaining > 0
-  useEffect(() => {
-    if (!running) return
-    const timer = window.setInterval(() => setNow(Date.now()), 250)
-    return () => window.clearInterval(timer)
-  }, [running])
-
-  function send() {
-    if (!schoolMail.test(email.trim())) return setError(mailError)
-    setChallenge(sendMockCode(challenge?.code))
-    setCode('')
-    setError('')
-    setNow(Date.now())
-  }
-
-  function verify() {
-    if (!challenge) return setError('인증코드를 먼저 발송해 주세요.')
-    if (Date.now() >= challenge.expires) return setNow(Date.now())
-    if (code !== challenge.code) return setError('인증코드가 일치하지 않아요.')
-    setVerified(true)
-    setError('')
-    onVerified(email.trim().toLowerCase())
-  }
-
-  return <>
-    <div>
-      <label htmlFor="school-email">학교 메일</label>
-      <div className="auth-row">
-        <input id="school-email" type="email" value={email} placeholder="아이디@sungshin.ac.kr"
-          onChange={e => {
-            setEmail(e.target.value)
-            setChallenge(undefined)
-            setCode('')
-            setError('')
-            setVerified(false)
-            onVerified('')
-          }} />
-        <button type="button" disabled={verified} onClick={send}>
-          {verified ? '인증 완료' : challenge ? '재발송' : '인증코드 발송'}
-        </button>
-      </div>
-      {!challenge && error && <small role="alert">{error}</small>}
-    </div>
-    <div className="auth-code">
-      {running && <span role="timer">남은 시간 {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</span>}
-      <label htmlFor="code">인증코드</label>
-      <div className="auth-row">
-        <input id="code" inputMode="numeric" maxLength={6} value={code} placeholder="6자리 숫자 입력"
-          disabled={verified} autoComplete="one-time-code"
-          onChange={e => { setCode(e.target.value.replace(/\D/g, '')); setError('') }} />
-        <button type="button" disabled={verified} onClick={verify}>확인</button>
-      </div>
-      {verified ? <small role="status">학교 메일 인증이 완료됐어요.</small>
-        : challenge && !remaining ? <small role="alert">인증코드가 만료됐어요. 재발송해 주세요.</small>
-        : challenge && <>
-          <small className="mock-code">테스트 코드 {challenge.code} · 실제 메일은 발송되지 않아요.</small>
-          {error && <small role="alert">{error}</small>}
-        </>}
-    </div>
-  </>
 }
 
 export function Signup() {
   const register = useAccount(state => state.register)
   const navigate = useNavigate()
+  const [attempt, setAttempt] = useState(0)
+  const [verifiedAt, setVerifiedAt] = useState(0)
   const [verifiedEmail, setVerifiedEmail] = useState('')
   const nickname = useNickname()
   const [campus, setCampus] = useState<Campus['id']>('sujeong')
@@ -123,14 +66,32 @@ export function Signup() {
   const [privacy, setPrivacy] = useState(false)
   const [error, setError] = useState('')
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [busy, setBusy] = useState(false)
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     const data = new FormData(event.currentTarget)
     if (!verifiedEmail) return setError('학교 메일 인증을 완료해 주세요.')
+    if (Date.now() - verifiedAt >= 1800000) {
+      setVerifiedEmail('')
+      setAttempt(value => value + 1)
+      return setError('인증 후 30분이 지났어요. 메일을 다시 인증해주세요.')
+    }
     if (nickname.error) return setError(nickname.error)
-    if (String(data.get('password')).length < 8) return setError('비밀번호를 8자 이상 입력해 주세요.')
+    const password = String(data.get('password'))
+    if (password.length < 8 || !/[a-z]/i.test(password) || !/[0-9]/.test(password)) return setError('비밀번호는 영문과 숫자를 포함해 8자 이상이에요.')
     if (data.get('password') !== data.get('repeat')) return setError('비밀번호가 일치하지 않아요.')
     if (!terms || !privacy) return setError('필수 약관에 동의해 주세요.')
+    if (remoteAuth) {
+      setBusy(true)
+      try {
+        const { point } = await service.signup({ email: verifiedEmail, nickname: nickname.name, password,
+          campus: campusCode[campus], agreeTerms: terms, agreePrivacy: privacy })
+        navigate('/signup/complete', { replace: true, state: { campus, point } })
+      } catch (e) { setError(service.authError(e)) }
+      finally { setBusy(false) }
+      return
+    }
     const issue = register(verifiedEmail, { nickname: nickname.name, campus })
     if (issue) return setError(issue)
     navigate('/signup/complete', { replace: true, state: { campus } })
@@ -140,9 +101,9 @@ export function Signup() {
     <Heading title="회원가입" back="/login" />
     <form className="signup-form" onSubmit={submit} noValidate onChange={() => setError('')}>
       <div><h2>수정이라면, 안심하고</h2><p>학교 메일로 우리 학교 학생임을 확인해요.</p></div>
-      <SchoolVerification onVerified={value => { setVerifiedEmail(value); setError('') }} />
+      <SchoolVerification key={attempt} onVerified={value => { setVerifiedAt(Date.now()); setVerifiedEmail(value); setError('') }} />
       <NicknameField field={nickname} rowClass="auth-row" clearError={() => setError("")} />
-      <label>비밀번호<input type="password" name="password" autoComplete="new-password" placeholder="8자 이상 입력" /></label>
+      <label>비밀번호<input type="password" name="password" autoComplete="new-password" placeholder="영문·숫자 포함 8자 이상" /></label>
       <label>비밀번호 확인<input type="password" name="repeat" autoComplete="new-password" /></label>
       <div>주 캠퍼스
         <CampusPicker value={campus} select={c => setCampus(c.id)} />
@@ -153,7 +114,7 @@ export function Signup() {
         <p>플랫폼은 정보 공유만 제공하며, 거래·계약은 당사자 간에 이뤄져요</p></div>
       <label className="check"><input type="checkbox" checked={privacy} onChange={e => setPrivacy(e.target.checked)} />개인정보 수집 및 이용 (필수)</label>
       {error && <small role="alert">{error}</small>}
-      <button className="primary">가입하기</button>
+      <button className="primary" disabled={busy}>가입하기</button>
     </form>
   </main>
 }
@@ -166,9 +127,9 @@ export function SignupComplete() {
     <div className="welcome complete">
       <div className="success-icon"><img src="/figma/auth-check.svg" alt="" /></div>
       <h2>가입을 환영해요!</h2>
-      <p>대방어에서 나에게 맞는 방을 찾아보세요.<br />가입 보너스 100포인트를 드렸어요.</p>
-      <div className="bonus">가입 보너스 +100P</div>
-      <Link className="primary" to={home(state.campus)} replace>시작하기</Link>
+      <p>대방어에서 나에게 맞는 방을 찾아보세요.<br />가입 보너스 {state.point ?? 100}포인트를 드렸어요.</p>
+      <div className="bonus">가입 보너스 +{state.point ?? 100}P</div>
+      <Link className="primary" to={remoteAuth ? "/login" : home(state.campus)} replace>{remoteAuth ? "로그인" : "시작하기"}</Link>
     </div>
   </main>
 }

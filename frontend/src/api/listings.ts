@@ -1,55 +1,86 @@
-﻿import { isAxiosError } from 'axios'
-import { api } from './client'
-import { campuses, listings, type Listing } from '../mocks/listings'
+import { isAxiosError } from 'axios'
+import { api, unwrap, type ApiResponse } from './client'
+import { campusCode, campusId, readSession, type CampusCode } from './session'
+import { campuses, listings, type Campus, type Listing } from '../mocks/listings'
 import { loadListings } from '../mocks/listingStore'
+import { typeCode, typeLabels, type AiStatus, type ListingStatus, type ListingType } from '../listingTypes'
+import { defaultFilters, type Filters } from '../filters'
+import type { Viewport } from '../ListingMap'
 
 export const remoteListings = import.meta.env.VITE_LISTING_SOURCE === 'api'
+const path = import.meta.env.VITE_LISTINGS_PATH?.trim().replace(/\/+$/, '') || '/listings'
 
-function path() {
-  const value = import.meta.env.VITE_LISTINGS_PATH?.trim()
-  if (!api.defaults.baseURL || !value || !/^\/(?!\/)[^?#]+$/.test(value)) {
-    throw new Error('매물 API 주소와 경로를 확인해주세요.')
-  }
-  return value.replace(/\/+$/, '')
+type ListItem = {
+  listingId: number; title: string; type: ListingType; deposit: number; rent: number
+  thumbnailUrl: string | null; lat: number; lng: number; campus: CampusCode
+  walkMinutes: number; aiStatus: AiStatus
+}
+type Detail = Omit<ListItem, 'thumbnailUrl'> & {
+  status: ListingStatus; images: string[]; tags: string[]; description: string | null
+  contactLink: string; moveInDate: string | null; moveInImmediately: boolean
+  reviewCount: number; isMine: boolean; createdAt: string
 }
 
-// 팀 DTO 확정 전 로컬 계약. 화면에서 사용할 필드만 복사하고 소유권 정보는 받지 않는다.
-function toListing(raw: unknown): Listing {
-  if (!raw || typeof raw !== 'object') throw new Error('Invalid listing')
-  const row = raw as Record<string, unknown>
-  const { id, title, type, postedAt, deposit, rent, photo, minutes, lat, lng, tags, description, openChatUrl } = row
-  const campus = campuses.find(c => c.id === row.campusId)
-  if (!campus || (typeof id !== 'string' && typeof id !== 'number') || !/^[\w-]+$/.test(String(id)) ||
-      typeof title !== 'string' || typeof type !== 'string' || typeof postedAt !== 'string' ||
-      typeof deposit !== 'number' || typeof rent !== 'number' || typeof minutes !== 'number' ||
-      typeof lat !== 'number' || Math.abs(lat) > 90 || typeof lng !== 'number' || Math.abs(lng) > 180 ||
-      typeof photo !== 'string' || typeof description !== 'string' ||
-      !Array.isArray(tags) || !tags.every(tag => typeof tag === 'string')) {
-    throw new Error('Invalid listing fields')
+function toListing(row: ListItem | Detail): Listing {
+  const detail = 'images' in row ? row : undefined
+  const id = campusId(row.campus)
+  const campus = campuses.find(c => c.id === id)!
+  const { lat, lng, aiStatus } = row
+  if (!Number.isSafeInteger(row.listingId) || typeof row.title !== 'string' ||
+      ![lat, lng, row.rent, row.deposit, row.walkMinutes].every(Number.isFinite) ||
+      !['OK', 'REVIEW', 'HIDDEN'].includes(aiStatus) ||
+      (detail && !['ACTIVE', 'COMPLETED'].includes(detail.status))) {
+    throw new Error('매물 응답을 확인해주세요.')
   }
+  const link = detail?.contactLink
   return {
-    id: String(id), campusId: campus.id, title, type, postedAt, deposit, rent, minutes, lat, lng,
-    photo, description, tags, warning: row.warning === true,
-    openChatUrl: typeof openChatUrl === 'string' && /^https:\/\/open\.kakao\.com\/o\/[\w-]+\/?$/.test(openChatUrl)
-      ? openChatUrl : undefined,
+    id: String(row.listingId), campusId: id, title: row.title, type: typeLabels[typeCode(row.type)],
+    deposit: row.deposit, rent: row.rent, minutes: row.walkMinutes, lat, lng,
+    photo: ('thumbnailUrl' in row ? row.thumbnailUrl : row.images[0]) ?? '/figma/house-placeholder.svg',
+    images: detail?.images.length ? detail.images : undefined,
+    postedAt: detail?.createdAt ?? '', description: detail?.description ?? '', tags: detail?.tags ?? [],
+    status: detail?.status ?? 'ACTIVE', aiStatus, warning: aiStatus === 'REVIEW',
+    isMine: detail?.isMine, reviewCount: detail?.reviewCount,
+    moveInDate: detail?.moveInDate, moveInImmediately: detail?.moveInImmediately,
+    openChatUrl: link?.startsWith('https://open.kakao.com/') ? link : undefined,
     x: Math.max(15, Math.min(85, 50 + (lng - campus.lng) * 14000)),
     y: Math.max(15, Math.min(85, 50 - (lat - campus.lat) * 20000)),
   }
 }
 
-export async function fetchListings(signal: AbortSignal): Promise<Listing[]> {
-  if (!remoteListings) return [...await loadListings(), ...listings]
-  const { data } = await api.get<unknown>(path(), { signal })
-  if (!Array.isArray(data)) throw new Error('Invalid listing collection')
-  return data.map(toListing)
+export async function localListings(): Promise<Listing[]> {
+  if (remoteListings) return []
+  const rows: Listing[] = [...await loadListings(), ...listings]
+  return rows.map(row => ({
+    ...row, type: typeLabels[typeCode(row.type)], status: row.status ?? 'ACTIVE',
+    aiStatus: row.aiStatus ?? (row.warning ? 'REVIEW' : 'OK'),
+    moveInImmediately: row.moveInImmediately ?? row.userData?.immediate ?? false,
+  }))
+}
+
+export async function fetchListings(campus: Campus, bounds: Viewport | undefined, filters: Filters, signal: AbortSignal) {
+  // SDK 로드 전과 임시 지도에서는 캠퍼스 주변 범위로 시작한다.
+  const { south, west, north, east } = bounds ?? {
+    south: campus.lat - 0.01, west: campus.lng - 0.01, north: campus.lat + 0.01, east: campus.lng + 0.01,
+  }
+  const sort = { 거리순: 'DISTANCE', 최신순: 'LATEST', 가격순: 'PRICE' }[filters.sort]
+  const { rent, deposit, types } = filters
+  const params = {
+    campus: campusCode[campus.id], swLat: south, swLng: west, neLat: north, neLng: east,
+    types: types.length ? types.map(typeCode).join(',') : undefined, sort,
+    rentMin: rent[0], rentMax: rent[1] === defaultFilters.rent[1] ? undefined : rent[1],
+    depositMin: deposit[0], depositMax: deposit[1] === defaultFilters.deposit[1] ? undefined : deposit[1],
+  }
+  const result = await api.get<ApiResponse<{ totalCount: number; listings: ListItem[] }>>(path, { params, signal })
+  return unwrap(result.data).listings.map(toListing).filter(item => item.campusId === campus.id && item.aiStatus !== 'HIDDEN')
 }
 
 export async function fetchDetail(id: string, signal: AbortSignal) {
-  if (!/^[\w-]+$/.test(id)) return
+  if (!/^\d+$/.test(id)) return
   try {
-    const { data } = await api.get<unknown>(path() + '/' + encodeURIComponent(id), { signal })
-    const item = toListing(data)
-    if (item.id !== id) throw new Error('Unexpected listing ID')
+    const result = await api.get<ApiResponse<Detail>>(path + '/' + id, { signal, requiresAuth: !!readSession() })
+    const item = toListing(unwrap(result.data))
+    if (item.id !== id) throw new Error('매물 ID를 확인해주세요.')
     return item
   } catch (error) {
     if (isAxiosError(error) && error.response?.status === 404) return

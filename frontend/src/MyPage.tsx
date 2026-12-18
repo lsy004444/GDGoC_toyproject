@@ -1,3 +1,4 @@
+import { remoteAuth } from './api/session'
 import { useNickname } from './useNickname'
 import { NicknameField } from './NicknameField'
 import { useAccount } from './accountStore'
@@ -41,14 +42,14 @@ function ProfileForm({ email, profile }: { email: string; profile: Profile }) {
 function Activity({ item, review }: { item: Listing; review?: WrittenReview }) {
   const campus = item.campusId === 'sujeong' ? '수정' : '운정그린'
   const average = review && review.scores.reduce((sum, score) => sum + score, 0) / review.scores.length
-  return <Link className="my-item" to={'/listings/' + item.id + (review ? '?tab=reviews' : '')}>
+  return <Link className="my-item" data-completed={!review && item.status === "COMPLETED"} to={'/listings/' + item.id + (review ? '?tab=reviews' : '')}>
     <img className="thumb" src={item.photo} alt="" />
     <span>
       <strong>{average !== undefined ? '★ ' + average.toFixed(1)
         : <>{item.deposit.toLocaleString('ko-KR')} / {item.rent} <small>만원</small></>}</strong>
       <span>{item.title}</span>
       <small>{item.type} ・ {review ? review.text : campus + ' 정문 도보 약 ' + item.minutes + '분'}</small>
-      <span className="my-badge">{review ? '+' + reviewReward + 'P' : '거래중'}</span>
+      <span className="my-badge">{review ? '+' + reviewReward + 'P' : item.status === 'COMPLETED' ? '거래 완료' : '거래중'}</span>
     </span>
     <img src="/figma/next.svg" alt="" />
   </Link>
@@ -64,6 +65,7 @@ export default function MyPage({ items, editing = false }: { items: Listing[]; e
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const { email, profile, account, logout } = useAccount()
+  if (remoteAuth && editing) return <Navigate to="/me" replace />
   if (!email || !profile) return <Navigate to="/login" replace />
   const tab = tabs.find(t => t.id === params.get('tab')) ?? tabs[0]
   const mine = items.filter(item => tab.id === 'reviews' ? account.written[item.id]
@@ -76,7 +78,7 @@ export default function MyPage({ items, editing = false }: { items: Listing[]; e
         <img src="/figma/profile.png" alt="" />
         <div><h2>{profile.nickname}</h2><small>{email}</small>
           <small>주 캠퍼스 ・ {profile.campus === 'sujeong' ? '수정' : '운정그린'}</small></div>
-        <Link to="/me/edit">정보 수정</Link>
+        {!remoteAuth && <Link to="/me/edit">정보 수정</Link>}
       </section>
       <div className="my-points">보유 포인트 <b>{account.points} <span>P</span></b></div>
       <nav aria-label="나의 활동">{tabs.map(t =>

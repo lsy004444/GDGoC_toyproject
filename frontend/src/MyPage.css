@@ -35,3 +35,6 @@
   .my-profile a { padding-inline: 8px }
   .my-item { gap: 8px }
 }
+
+.my-item[data-completed=true] { opacity: .5 }
+.my-item[data-completed=true] .my-badge { background: #e5e5e5 }

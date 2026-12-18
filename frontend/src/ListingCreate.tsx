@@ -157,7 +157,10 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         id: item?.id ?? crypto.randomUUID(), postedAt: item?.postedAt ?? new Date().toISOString(),
         campusId: campus.id, type, title: fields.title.trim(), description: fields.description.trim(),
         deposit: +fields.deposit, rent: +fields.rent, tags, openChatUrl: link.trim(),
-        photo: photos[0], warning: false, minutes: 7,
+        photo: photos[0], warning: item?.warning ?? false, minutes: 7,
+        status: item?.status ?? 'ACTIVE', aiStatus: item?.aiStatus ?? 'OK',
+        moveInImmediately: immediate,
+        moveInDate: !immediate && /^\d{4}-\d{2}-\d{2}$/.test(fields.moveIn.trim()) ? fields.moveIn.trim() : null,
         lat: sameCampus ? item.lat : campus.lat + Math.sin(angle) * 0.0008,
         lng: sameCampus ? item.lng : campus.lng + Math.cos(angle) * 0.0016,
         x: sameCampus ? item.x : 50 + Math.cos(angle) * 23,
@@ -169,7 +172,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
       }
       await saveListing(saved)
       onSaved(saved)
-      navigate('/listings/' + saved.id, { replace: true })
+      navigate('/listings/' + saved.id, { replace: true, state: { created: !item } })
     } catch {
       setSaving(false)
       setSaveError('저장하지 못했어요. 브라우저 저장 공간을 확인하고 다시 시도해주세요.')

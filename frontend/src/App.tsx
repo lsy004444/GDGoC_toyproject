@@ -1,7 +1,8 @@
+import { readSession, remoteAuth } from './api/session'
 import { DialogHeading } from './Shared'
 import ListingMenu from './ListingMenu'
 import FilterSheet from './FilterSheet'
-import { fetchDetail, fetchListings, remoteListings } from './api/listings'
+import { fetchDetail, fetchListings, localListings, remoteListings } from './api/listings'
 import { ownerId } from './mocks/listingStore'
 import { refreshAccount, useAccount } from './accountStore'
 import MyPage from './MyPage'
@@ -9,11 +10,11 @@ import ListingCreate from './ListingCreate'
 import { Login, Signup, SignupComplete } from './AuthScreens'
 import { defaultFilters, filterListings, type Filters } from './filters'
 import Reviews from './Reviews'
-import { reviews } from './mocks/reviews'
+import { reviewReward, reviews } from './mocks/reviews'
 import ResultsSheet from './ResultsSheet'
 import ListingMap, { type Viewport } from './ListingMap'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { BrowserRouter, Link, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { campuses, type Campus, type Listing } from './mocks/listings'
 import './App.css'
 
@@ -38,8 +39,24 @@ function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters:
   const loggedIn = useAccount(state => !!state.email)
   const campus = campuses.find(c => c.id === params.get('campus')) ?? campuses[0]
   const [viewport, setViewport] = useState<Viewport>()
+  const [remote, setRemote] = useState<Listing[]>([])
+  const [requestFailed, setRequestFailed] = useState(false)
+  useEffect(() => {
+    if (!remoteListings) return
+    const controller = new AbortController()
+    fetchListings(campus, viewport, filters, controller.signal).then(rows => {
+      if (controller.signal.aborted) return
+      setRemote(rows)
+      setRequestFailed(false)
+    }).catch(() => {
+      if (controller.signal.aborted) return
+      setRemote([])
+      setRequestFailed(true)
+    })
+    return () => controller.abort()
+  }, [campus, viewport, filters])
   const filteredListings = useMemo(
-    () => filterListings(listings, campus.id, filters), [campus, filters, listings],
+    () => remoteListings ? remote.filter(row => row.campusId === campus.id) : filterListings(listings, campus.id, filters), [campus, filters, listings, remote],
   )
   // 지도는 필터 결과 전체를 유지하고 목록만 현재 화면으로 제한한다.
   const visibleListings = viewport ? filteredListings.filter(item =>
@@ -74,6 +91,7 @@ function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters:
       </section>
       <ListingMap campus={campus} listings={filteredListings} onViewport={setViewport} onSelect={openPreview} />
       <ResultsSheet key={campus.id} sort={filters.sort} count={visibleListings.length}>
+        {requestFailed && <p role="alert">매물 조회에 실패했어요. 지도 이동 시 다시 시도합니다.</p>}
         {visibleListings.map(item =>
           <button className="row" key={item.id} onClick={() => openPreview(item.id)}>
             <img className="thumb" src={item.photo} alt="" />
@@ -140,8 +158,9 @@ function ListingContact({ url }: { url?: string }) {
 function ListingDetail({ items }: { items: Listing[] }) {
   const { account, setAccount } = useAccount()
   const { listingId } = useParams()
+  const location = useLocation()
   const [params, setParams] = useSearchParams()
-  const reviewing = !remoteListings && params.get('tab') === 'reviews'
+  const reviewing = !remoteAuth && !remoteListings && params.get('tab') === 'reviews'
   useEffect(() => { window.scrollTo(0, 0) }, [listingId])
   const item = items.find(row => row.id === listingId)
   if (!item) return <main className="info">매물을 찾을 수 없습니다. <Link to="/">지도로 돌아가기</Link></main>
@@ -149,23 +168,28 @@ function ListingDetail({ items }: { items: Listing[] }) {
   return (
     <main className="listing-detail">
       <header><Link aria-label="지도로 돌아가기" to={campusPath(item.campusId)}><Icon name="back" /></Link>
-        <h1>매물 상세</h1><Icon name="heart" /><ListingMenu key={item.id} id={item.id} own={item.userData?.owner === ownerId()} /></header>
-      <div className="detail-photos">
-        {(item.userData?.photos ?? [item.photo]).map((src, i) =>
-          <img key={i} className="photo" src={src} alt={item.title + ' 사진 ' + (i + 1)} />)}
+        <h1>매물 상세</h1><Icon name="heart" />{!item.isMine && <ListingMenu key={item.id} id={item.id} own={item.userData?.owner === ownerId()} />}</header>
+      <div className="detail-gallery">
+        {item.status === 'COMPLETED' && <span className="completed-badge">거래 완료</span>}
+        <div className="detail-photos">
+          {(item.userData?.photos ?? item.images ?? [item.photo]).map((src, i) =>
+            <img key={i} className="photo" src={src} alt={item.title + ' 사진 ' + (i + 1)} />)}
+        </div>
       </div>
       <div className="tabs">
         <button aria-pressed={!reviewing} onClick={() => setParams({}, { replace: true })}>매물 정보</button>
-        <button disabled={remoteListings} aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
-          실거주 후기 {remoteListings ? '(준비 중)' : '(' + ((reviews[item.id]?.comments.length ?? 0) + Number(!!account.written[item.id])) + ')'}
+        <button disabled={remoteListings || remoteAuth} aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
+          실거주 후기 {remoteListings || remoteAuth ? '(' + (item.reviewCount ?? '준비 중') + ')' : '(' + ((reviews[item.id]?.comments.length ?? 0) + Number(!!account.written[item.id])) + ')'}
         </button>
       </div>
-      {reviewing ? <Reviews key={item.id} id={item.id} account={account} setAccount={setAccount} /> :
+      {reviewing ? <Reviews key={item.id} id={item.id} own={item.userData?.owner === ownerId()} account={account} setAccount={setAccount} /> :
       <section className="info">
+        {location.state?.created && !remoteAuth && !account.written[item.id] &&
+          <Link className="reward-link" to="?tab=reviews" replace>후기를 등록하면 +{reviewReward}P</Link>}
         <span className="type">{item.type}</span>{item.warning && <Warning />}
         <h2>{item.title}</h2>
         <Price item={item} detail />
-        <p>입주 가능일　{item.userData?.immediate ? '즉시 입주' : item.userData?.moveIn || '협의'}</p>
+        <p>입주 가능일　{item.moveInImmediately || item.userData?.immediate ? '즉시 입주' : item.moveInDate || item.userData?.moveIn || '협의'}</p>
         {item.userData?.endDate && <p>종료일　{item.userData.endDate}</p>}
         <p><Icon name="pin" /> {campuses.find(c => c.id === item.campusId)?.name} 정문까지 도보 약 {item.minutes}분</p>
         {item.campusId === 'sujeong' && <div className="area" />}
@@ -174,9 +198,12 @@ function ListingDetail({ items }: { items: Listing[] }) {
         <p>{item.description}</p>
         {!remoteListings && <footer><Icon name="user" /> 성신자취생　<small>학교 메일 인증 완료</small></footer>}
       </section>}
-      {item.userData?.owner === ownerId()
+      {item.status === 'COMPLETED'
+        ? <div className="contact-bar completed-bar"><small>거래 완료된 매물이에요</small>
+            <button className="contact" disabled>작성자에게 연락하기</button></div>
+        : item.isMine ? null : item.userData?.owner === ownerId()
         ? <div className="contact-bar"><Link className="contact edit-link" to={'/listings/' + item.id + '/edit'}>수정하기</Link></div>
-        : <ListingContact key={item.id} url={item.openChatUrl} />}
+        : <ListingContact key={"contact-" + item.id} url={item.openChatUrl} />}
     </main>
   )
 }
@@ -215,7 +242,7 @@ function ListingRoutes() {
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
-    fetchListings(controller.signal).then(rows => {
+    localListings().then(rows => {
       if (!controller.signal.aborted) setItems(rows)
     }).catch(() => {
       if (!controller.signal.aborted) setFailed(true)
@@ -244,8 +271,12 @@ function ListingRoutes() {
 
 export default function App() {
   useEffect(() => {
+    const checkExpiry = () => {
+      if (remoteAuth && useAccount.getState().email && !readSession()) refreshAccount()
+    }
+    const timer = remoteAuth ? window.setInterval(checkExpiry, 1000) : undefined
     window.addEventListener('storage', refreshAccount)
-    return () => window.removeEventListener('storage', refreshAccount)
+    return () => { window.clearInterval(timer); window.removeEventListener('storage', refreshAccount) }
   }, [])
   return <BrowserRouter>
     <Routes>

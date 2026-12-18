@@ -3,9 +3,9 @@ import { criteria, reviews, reviewReward, unlockCost, unlockReviews, type Accoun
 import ReviewForm from './ReviewForm'
 import './Reviews.css'
 
-type Props = { id: string; account: Account; setAccount: (value: Account) => void }
+type Props = { own: boolean; id: string; account: Account; setAccount: (value: Account) => void }
 
-export default function Reviews({ id, account, setAccount }: Props) {
+export default function Reviews({ id, own, account, setAccount }: Props) {
   const group = reviews[id]
   const mine = account.written[id]
   const [writing, setWriting] = useState(false)
@@ -18,7 +18,7 @@ export default function Reviews({ id, account, setAccount }: Props) {
   const [selected, setSelected] = useState([0, 1])
   const [showAll, setShowAll] = useState(false)
   const confirm = useRef<HTMLDialogElement>(null)
-  const unlocked = account.unlocked.includes(id)
+  const unlocked = own || !!mine || account.unlocked.includes(id)
   const insufficient = account.points < unlockCost
   const match = selected.length
     ? Math.round(selected.reduce((sum, i) => sum + scores[i], 0) * 20 / selected.length)

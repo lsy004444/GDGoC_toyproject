@@ -44,3 +44,5 @@
   .auth .welcome h2 { font-size: 21px }
   .auth .welcome p { font-size: 13px }
 }
+
+.auth button:disabled { opacity: .55 }

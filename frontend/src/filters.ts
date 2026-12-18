@@ -1,6 +1,7 @@
+import { typeLabels } from './listingTypes'
 import type { Campus, Listing } from './mocks/listings'
 
-export const types = ['양도', '단기 2주 이하', '단기 2주~1달', '단기 1달~3달', '룸메']
+export const types = Object.values(typeLabels)
 export const sorts = ['거리순', '최신순', '가격순'] as const
 export type Range = [number, number]
 export type Filters = {
@@ -17,6 +18,7 @@ export const defaultFilters: Filters = {
 export function filterListings(items: Listing[], campus: Campus['id'], filters: Filters) {
   const { types, rent, deposit, sort } = filters
   return items.filter(item =>
+    item.status !== 'COMPLETED' && item.aiStatus !== 'HIDDEN' &&
     item.campusId === campus &&
     (!types.length || types.includes(item.type)) &&
     item.rent >= rent[0] && (rent[1] === defaultFilters.rent[1] || item.rent <= rent[1]) &&

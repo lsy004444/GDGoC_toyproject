@@ -10,14 +10,13 @@ export function NicknameField({ field, rowClass, clearError }: Props) {
   return <div>
     <label htmlFor="nickname">닉네임</label>
     <div className={rowClass}>
-      <input id="nickname" value={field.value} onChange={event => {
-        field.setValue(event.target.value)
-        field.setChecked(false)
+      <input id="nickname" disabled={field.busy} value={field.value} onChange={event => {
+        field.change(event.target.value)
         clearError()
       }} />
-      <button type="button" onClick={() => { field.setChecked(true); clearError() }}>중복 확인</button>
+      <button type="button" disabled={field.busy} onClick={() => { void field.check(); clearError() }}>중복 확인</button>
     </div>
-    {field.checked && <small role={field.issue ? 'alert' : 'status'}>
+    {(field.checked || field.issue) && <small role={field.issue ? 'alert' : 'status'}>
       {field.issue || '사용 가능한 닉네임이에요.'}
     </small>}
   </div>
