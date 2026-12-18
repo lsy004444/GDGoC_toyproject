@@ -10,6 +10,21 @@ import type { Viewport } from '../ListingMap'
 export const remoteListings = import.meta.env.VITE_LISTING_SOURCE === 'api'
 export const listingsPath = import.meta.env.VITE_LISTINGS_PATH?.trim().replace(/\/+$/, '') || '/listings'
 
+type CreateListing = {
+  title: string; type: ListingType; deposit: number; rent: number
+  moveInDate: string | null; moveInImmediately: boolean
+  address: string; lat: number; lng: number; campus: CampusCode
+  images: string[]; tags: string[]; description: string; contactLink: string
+}
+
+export async function createListing(body: CreateListing) {
+  const result = await api.post<ApiResponse<{ listingId: number; walkMinutes: number }>>(
+    listingsPath, body, { requiresAuth: true })
+  const { listingId } = unwrap(result.data)
+  if (!Number.isSafeInteger(listingId) || listingId <= 0) throw new Error('매물 번호를 확인해주세요.')
+  return listingId
+}
+
 type ListItem = {
   listingId: number; title: string; type: ListingType; deposit: number; rent: number
   thumbnailUrl: string | null; lat: number; lng: number; campus: CampusCode

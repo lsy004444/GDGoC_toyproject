@@ -2,7 +2,10 @@ import { CampusPicker } from './Shared'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { types } from './filters'
-import { remoteListings } from './api/listings'
+import { createListing, remoteListings } from './api/listings'
+import { campusCode } from './api/session'
+import { typeCode } from './listingTypes'
+import { isAxiosError } from 'axios'
 import { uploadImage } from './api/images'
 import { ownerId, readPhoto, saveListing } from './mocks/listingStore'
 import { campuses, type Listing } from './mocks/listings'
@@ -17,6 +20,12 @@ const actions = {
 
 type Props = { items?: Listing[]; onSaved?: (item: Listing) => void }
 type Photo = { preview: string; file?: File; url?: string }
+
+function validDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(value + 'T00:00:00Z')
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
 
 export default function ListingCreate(props: Props) {
   const { listingId } = useParams()
@@ -37,6 +46,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
   const [reading, setReading] = useState(false)
   const [photoError, setPhotoError] = useState('')
   const [saving, setSaving] = useState(false)
+  const submitting = useRef(false)
   const [saveError, setSaveError] = useState('')
   const [attempted, setAttempted] = useState(false)
   const errorsRef = useRef<HTMLDivElement>(null)
@@ -161,31 +171,52 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
   }
 
   const shortTerm = type.startsWith('단기')
-  const validAmount = (value: string) => /^\d+$/.test(value) && Number.isSafeInteger(+value)
+  const validAmount = (value: string) => /^\d+$/.test(value) && Number.isSafeInteger(+value) &&
+    (!remoteListings || +value <= 2147483647)
+  const moveIn = fields.moveIn.trim()
+  const incompleteDate = remoteListings && !immediate && !validDate(moveIn)
   const errors = [
     (photos.length < 3 || photos.length > 10) && '사진을 3~10장 추가해주세요.',
+    pending.length > 0 && '남은 사진을 업로드해주세요.',
     !fields.title.trim() && '제목을 입력해주세요.',
+    remoteListings && fields.title.trim().length > 50 && '제목은 50자까지 입력해주세요.',
+    remoteListings && tags.length > 10 && '태그는 10개까지 선택해주세요.',
     !validAmount(fields.deposit) && '보증금을 0 이상의 정수로 입력해주세요.',
-    (!validAmount(fields.rent) || +fields.rent === 0) && '월세를 1 이상의 정수로 입력해주세요.',
-    !immediate && !fields.moveIn.trim() && '입주 가능일을 입력하거나 즉시 입주를 선택해주세요.',
-    shortTerm && !endDate && '단기 매물의 종료일을 입력해주세요.',
+    (!validAmount(fields.rent) || (!remoteListings && +fields.rent === 0)) &&
+      (remoteListings ? '월세를 0 이상의 정수로 입력해주세요.' : '월세를 1 이상의 정수로 입력해주세요.'),
+    incompleteDate && '입주 가능일을 YYYY-MM-DD 형식의 유효한 날짜로 입력하거나 즉시 입주를 선택해주세요.',
+    !remoteListings && !immediate && !moveIn && '입주 가능일을 입력하거나 즉시 입주를 선택해주세요.',
+    !remoteListings && shortTerm && !endDate && '단기 매물의 종료일을 입력해주세요.',
     !address.trim() && '주소를 입력해주세요.',
-    !fields.description.trim() && '설명을 입력해주세요.',
-    !/^https:\/\/open\.kakao\.com\/o\/[a-zA-Z0-9_-]+\/?$/.test(link.trim()) && '오픈채팅 링크 형식이 아니에요.',
+    !remoteListings && !fields.description.trim() && '설명을 입력해주세요.',
+    !(remoteListings ? /^https:\/\/open\.kakao\.com\/\S+$/ : /^https:\/\/open\.kakao\.com\/o\/[a-zA-Z0-9_-]+\/?$/)
+      .test(link.trim()) && '오픈채팅 링크 형식이 아니에요.',
   ].filter(Boolean)
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (busy || reading || saving || remoteListings || !items || !onSaved) return
+    if (busy || reading || submitting.current) return
     setAttempted(true)
     setSaveError('')
     if (errors.length) {
       errorsRef.current?.focus()
       return
     }
+    submitting.current = true
     setSaving(true)
     try {
-      const images = photos.map(photo => photo.url ?? photo.preview)
+      const images = photos.flatMap(photo => photo.url ? [photo.url] : [])
+      if (remoteListings) {
+        const id = await createListing({
+          title: fields.title.trim(), type: typeCode(type), deposit: +fields.deposit, rent: +fields.rent,
+          moveInDate: immediate ? null : moveIn, moveInImmediately: immediate,
+          address: address.trim(), campus: campusCode[campus.id], lat: campus.lat, lng: campus.lng,
+          images, tags, description: fields.description.trim(), contactLink: link.trim(),
+        })
+        navigate('/listings/' + id, { replace: true, state: { created: true } })
+        return
+      }
+      if (!items || !onSaved) throw new Error('저장 설정을 확인해주세요.')
       const sameCampus = item?.campusId === campus.id
       const index = items.filter(row => row.userData && row.campusId === campus.id).length
       const angle = index * 2.4
@@ -209,9 +240,13 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
       await saveListing(saved)
       onSaved(saved)
       navigate('/listings/' + saved.id, { replace: true, state: { created: !item } })
-    } catch {
+    } catch (error) {
+      submitting.current = false
       setSaving(false)
-      setSaveError('저장하지 못했어요. 브라우저 저장 공간을 확인하고 다시 시도해주세요.')
+      const message = isAxiosError(error) && error.response?.data?.message
+      setSaveError(!remoteListings ? '저장하지 못했어요. 브라우저 저장 공간을 확인하고 다시 시도해주세요.'
+        : typeof message === 'string' && message ? message
+          : '등록 결과를 확인하지 못했어요. 내 매물에서 등록 여부를 확인한 뒤 다시 시도해주세요.')
       errorsRef.current?.focus()
     }
   }
@@ -263,9 +298,12 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         <button type="button" key={option} aria-pressed={type === option}
           onClick={() => { edited.current.add('type'); setType(option) }}>{option}</button>)}</div></div>
       <div className="create-pair">{field('deposit', '보증금 (만원)')}{field('rent', '월세 (만원)')}</div>
-      <div>{field('moveIn', '입주 가능일', '연도와 월을 확인해 입력해주세요')}
+      <div>{field('moveIn', '입주 가능일', remoteListings ? 'YYYY-MM-DD' : '연도와 월을 확인해 입력해주세요')}
+        {remoteListings && !immediate && <small role={moveIn && incompleteDate ? 'alert' : undefined}>
+          입주 가능일은 일자까지 입력해주세요. 예시 2027-03-15 (YYYY-MM-DD)
+        </small>}
         <label className="immediate"><input type="checkbox" checked={immediate} onChange={e => setImmediate(e.target.checked)} />즉시 입주</label>
-        <label>종료일 (단기 매물만)<input type="date" disabled={!shortTerm} value={endDate} onChange={e => setEndDate(e.target.value)} /></label>
+        {!remoteListings && <label>종료일 (단기 매물만)<input type="date" disabled={!shortTerm} value={endDate} onChange={e => setEndDate(e.target.value)} /></label>}
       </div>
       <label>주소<input placeholder="주소 직접 입력" value={address} onChange={e => setAddress(e.target.value)} /><small>동·호수는 입력하지 않아요.<br />상세 주소는 공개되지 않아요.</small></label>
       <div>기준 캠퍼스
@@ -300,8 +338,8 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         {attempted && errors.map(error => <div key={String(error)}>{error}</div>)}
         {saveError}
       </div>
-      <div className="contact-bar"><button className="contact" disabled={remoteListings || busy || reading || saving}>
-        {remoteListings ? '매물 등록 API 연결 예정' : saving ? '저장 중…' : item ? '수정 완료' : '등록하기'}</button></div>
+      <div className="contact-bar"><button className="contact" disabled={busy || reading || saving || pending.length > 0}>
+        {saving ? '저장 중…' : item ? '수정 완료' : '등록하기'}</button></div>
     </form>
   </main>
 }
