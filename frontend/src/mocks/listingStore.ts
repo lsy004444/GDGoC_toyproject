@@ -1,4 +1,5 @@
-﻿import { activeEmail } from './auth'
+import { typeCode } from '../listingTypes'
+import { activeEmail } from './auth'
 import type { Listing } from './listings'
 
 export const ownerId = () => activeEmail() || 'mock-guest'
@@ -26,7 +27,7 @@ function transaction<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) =
 }
 
 export const loadListings = (): Promise<Listing[]> => transaction('readonly', store => store.getAll())
-export const saveListing = (item: Listing) => transaction('readwrite', store => store.put(item))
+export const saveListing = (item: Listing) => transaction('readwrite', store => store.put({ ...item, type: typeCode(item.type) }))
 
 export function readPhoto(file: File) {
   return new Promise<string>((resolve, reject) => {

@@ -1,7 +1,8 @@
+import { readSession, remoteAuth } from './api/session'
 import { DialogHeading } from './Shared'
 import ListingMenu from './ListingMenu'
 import FilterSheet from './FilterSheet'
-import { fetchDetail, fetchListings, remoteListings } from './api/listings'
+import { deleteListing, fetchDetail, fetchListings, localListings, remoteListings } from './api/listings'
 import { ownerId } from './mocks/listingStore'
 import { refreshAccount, useAccount } from './accountStore'
 import MyPage from './MyPage'
@@ -9,11 +10,11 @@ import ListingCreate from './ListingCreate'
 import { Login, Signup, SignupComplete } from './AuthScreens'
 import { defaultFilters, filterListings, type Filters } from './filters'
 import Reviews from './Reviews'
-import { reviews } from './mocks/reviews'
+import { reviewReward, reviews } from './mocks/reviews'
 import ResultsSheet from './ResultsSheet'
 import ListingMap, { type Viewport } from './ListingMap'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { BrowserRouter, Link, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { campuses, type Campus, type Listing } from './mocks/listings'
 import './App.css'
 
@@ -38,8 +39,24 @@ function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters:
   const loggedIn = useAccount(state => !!state.email)
   const campus = campuses.find(c => c.id === params.get('campus')) ?? campuses[0]
   const [viewport, setViewport] = useState<Viewport>()
+  const [remote, setRemote] = useState<Listing[]>([])
+  const [requestFailed, setRequestFailed] = useState(false)
+  useEffect(() => {
+    if (!remoteListings) return
+    const controller = new AbortController()
+    fetchListings(campus, viewport, filters, controller.signal).then(rows => {
+      if (controller.signal.aborted) return
+      setRemote(rows)
+      setRequestFailed(false)
+    }).catch(() => {
+      if (controller.signal.aborted) return
+      setRemote([])
+      setRequestFailed(true)
+    })
+    return () => controller.abort()
+  }, [campus, viewport, filters])
   const filteredListings = useMemo(
-    () => filterListings(listings, campus.id, filters), [campus, filters, listings],
+    () => remoteListings ? remote.filter(row => row.campusId === campus.id) : filterListings(listings, campus.id, filters), [campus, filters, listings, remote],
   )
   // 지도는 필터 결과 전체를 유지하고 목록만 현재 화면으로 제한한다.
   const visibleListings = viewport ? filteredListings.filter(item =>
@@ -74,6 +91,7 @@ function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters:
       </section>
       <ListingMap campus={campus} listings={filteredListings} onViewport={setViewport} onSelect={openPreview} />
       <ResultsSheet key={campus.id} sort={filters.sort} count={visibleListings.length}>
+        {requestFailed && <p role="alert">매물 조회에 실패했어요. 지도 이동 시 다시 시도합니다.</p>}
         {visibleListings.map(item =>
           <button className="row" key={item.id} onClick={() => openPreview(item.id)}>
             <img className="thumb" src={item.photo} alt="" />
@@ -85,7 +103,7 @@ function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters:
             <Icon name="next" />
           </button>)}
       </ResultsSheet>
-      {!remoteListings && <Link className="create-link" to={'/listings/new?campus=' + campus.id}>
+      {(!remoteListings || remoteAuth) && <Link className="create-link" to={remoteListings && !loggedIn ? '/login' : '/listings/new?campus=' + campus.id}>
         <Icon name="plus" /> 등록
       </Link>}
       <dialog className="listing-preview" ref={dialog} aria-label="매물 미리보기" onClose={() => setSelectedId(undefined)}
@@ -138,10 +156,13 @@ function ListingContact({ url }: { url?: string }) {
 }
 
 function ListingDetail({ items }: { items: Listing[] }) {
-  const { account, setAccount } = useAccount()
+  const navigate = useNavigate()
+  const { account, setAccount, email: accountEmail } = useAccount()
   const { listingId } = useParams()
+  const location = useLocation()
   const [params, setParams] = useSearchParams()
-  const reviewing = !remoteListings && params.get('tab') === 'reviews'
+  const [serverCount, setServerCount] = useState<number>()
+  const reviewing = (!remoteAuth || remoteListings) && params.get('tab') === 'reviews'
   useEffect(() => { window.scrollTo(0, 0) }, [listingId])
   const item = items.find(row => row.id === listingId)
   if (!item) return <main className="info">매물을 찾을 수 없습니다. <Link to="/">지도로 돌아가기</Link></main>
@@ -149,23 +170,35 @@ function ListingDetail({ items }: { items: Listing[] }) {
   return (
     <main className="listing-detail">
       <header><Link aria-label="지도로 돌아가기" to={campusPath(item.campusId)}><Icon name="back" /></Link>
-        <h1>매물 상세</h1><Icon name="heart" /><ListingMenu key={item.id} id={item.id} own={item.userData?.owner === ownerId()} /></header>
-      <div className="detail-photos">
-        {(item.userData?.photos ?? [item.photo]).map((src, i) =>
-          <img key={i} className="photo" src={src} alt={item.title + ' 사진 ' + (i + 1)} />)}
+        <h1>매물 상세</h1><Icon name="heart" />
+        <ListingMenu key={item.id} id={item.id} own={remoteListings ? !!item.isMine : item.userData?.owner === ownerId()}
+          completed={item.status === 'COMPLETED'}
+          onDelete={remoteListings && item.isMine ? async () => {
+            await deleteListing(item.id)
+            navigate(campusPath(item.campusId), { replace: true })
+          } : undefined} />
+      </header>
+      <div className="detail-gallery">
+        {item.status === 'COMPLETED' && <span className="completed-badge">거래 완료</span>}
+        <div className="detail-photos">
+          {(item.userData?.photos ?? item.images ?? [item.photo]).map((src, i) =>
+            <img key={i} className="photo" src={src} alt={item.title + ' 사진 ' + (i + 1)} />)}
+        </div>
       </div>
       <div className="tabs">
         <button aria-pressed={!reviewing} onClick={() => setParams({}, { replace: true })}>매물 정보</button>
-        <button disabled={remoteListings} aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
-          실거주 후기 {remoteListings ? '(준비 중)' : '(' + ((reviews[item.id]?.comments.length ?? 0) + Number(!!account.written[item.id])) + ')'}
+        <button disabled={remoteAuth && !remoteListings} aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
+          실거주 후기 {remoteListings || remoteAuth ? '(' + (serverCount ?? item.reviewCount ?? '준비 중') + ')' : '(' + ((reviews[item.id]?.comments.length ?? 0) + Number(!!account.written[item.id])) + ')'}
         </button>
       </div>
-      {reviewing ? <Reviews key={item.id} id={item.id} account={account} setAccount={setAccount} /> :
+      {reviewing ? <Reviews key={item.id + (remoteListings ? accountEmail : "")} onCount={setServerCount} id={item.id} own={item.userData?.owner === ownerId()} account={account} setAccount={setAccount} /> :
       <section className="info">
+        {location.state?.created && !remoteAuth && !account.written[item.id] &&
+          <Link className="reward-link" to="?tab=reviews" replace>후기를 등록하면 +{reviewReward}P</Link>}
         <span className="type">{item.type}</span>{item.warning && <Warning />}
         <h2>{item.title}</h2>
         <Price item={item} detail />
-        <p>입주 가능일　{item.userData?.immediate ? '즉시 입주' : item.userData?.moveIn || '협의'}</p>
+        <p>입주 가능일　{item.moveInImmediately || item.userData?.immediate ? '즉시 입주' : item.moveInDate || item.userData?.moveIn || '협의'}</p>
         {item.userData?.endDate && <p>종료일　{item.userData.endDate}</p>}
         <p><Icon name="pin" /> {campuses.find(c => c.id === item.campusId)?.name} 정문까지 도보 약 {item.minutes}분</p>
         {item.campusId === 'sujeong' && <div className="area" />}
@@ -174,19 +207,22 @@ function ListingDetail({ items }: { items: Listing[] }) {
         <p>{item.description}</p>
         {!remoteListings && <footer><Icon name="user" /> 성신자취생　<small>학교 메일 인증 완료</small></footer>}
       </section>}
-      {item.userData?.owner === ownerId()
+      {item.status === 'COMPLETED'
+        ? <div className="contact-bar completed-bar"><small>거래 완료된 매물이에요</small>
+            <button className="contact" disabled>작성자에게 연락하기</button></div>
+        : item.isMine || item.userData?.owner === ownerId()
         ? <div className="contact-bar"><Link className="contact edit-link" to={'/listings/' + item.id + '/edit'}>수정하기</Link></div>
-        : <ListingContact key={item.id} url={item.openChatUrl} />}
+        : <ListingContact key={"contact-" + item.id} url={item.openChatUrl} />}
     </main>
   )
 }
 
-function RemoteDetailRoute() {
+function RemoteDetailRoute({ editing = false }: { editing?: boolean }) {
   const { listingId } = useParams()
-  return listingId && <RemoteDetail key={listingId} id={listingId} />
+  return listingId && <RemoteDetail key={listingId + (editing ? '/edit' : '')} id={listingId} editing={editing} />
 }
 
-function RemoteDetail({ id }: { id: string }) {
+function RemoteDetail({ id, editing }: { id: string; editing: boolean }) {
   const [items, setItems] = useState<Listing[]>()
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -199,7 +235,8 @@ function RemoteDetail({ id }: { id: string }) {
     return () => controller.abort()
   }, [id])
   if (failed) return <LoadError />
-  return items ? <ListingDetail items={items} /> : <p role="status">매물 상세를 불러오는 중이에요.</p>
+  if (!items) return <p role="status">매물 상세를 불러오는 중이에요.</p>
+  return editing ? <ListingCreate items={items} /> : <ListingDetail items={items} />
 }
 
 function LoadError() {
@@ -215,7 +252,7 @@ function ListingRoutes() {
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
-    fetchListings(controller.signal).then(rows => {
+    localListings().then(rows => {
       if (!controller.signal.aborted) setItems(rows)
     }).catch(() => {
       if (!controller.signal.aborted) setFailed(true)
@@ -234,18 +271,26 @@ function ListingRoutes() {
     <Route path="/me/edit" element={<MyPage items={items} editing />} />
     <Route path="/" element={<MapPage listings={items} filters={filters} onApply={setFilters} />} />
     {!remoteListings && <>
-      <Route path="/listings/:listingId" element={<ListingDetail items={items} />} />
       <Route path="/listings/new" element={<ListingCreate items={items} onSaved={onSaved} />} />
+      <Route path="/listings/:listingId" element={<ListingDetail items={items} />} />
       <Route path="/listings/:listingId/edit" element={<ListingCreate items={items} onSaved={onSaved} />} />
     </>}
     <Route path="*" element={<Link to="/">지도로 돌아가기</Link>} />
   </Routes>
 }
 
+function RemoteCreateRoute() {
+  return readSession() ? <ListingCreate /> : <Link to="/login">사진 업로드를 위해 로그인해주세요.</Link>
+}
+
 export default function App() {
   useEffect(() => {
+    const checkExpiry = () => {
+      if (remoteAuth && useAccount.getState().email && !readSession()) refreshAccount()
+    }
+    const timer = remoteAuth ? window.setInterval(checkExpiry, 1000) : undefined
     window.addEventListener('storage', refreshAccount)
-    return () => window.removeEventListener('storage', refreshAccount)
+    return () => { window.clearInterval(timer); window.removeEventListener('storage', refreshAccount) }
   }, [])
   return <BrowserRouter>
     <Routes>
@@ -253,9 +298,10 @@ export default function App() {
       <Route path="/signup" element={<Signup />} />
       <Route path="/signup/complete" element={<SignupComplete />} />
       {remoteListings && <>
-        <Route path="/listings/new" element={<Link to="/">조회 전용 모드 · 지도로 돌아가기</Link>} />
         <Route path="/listings/:listingId" element={<RemoteDetailRoute />} />
+        <Route path="/listings/:listingId/edit" element={<RemoteDetailRoute editing />} />
       </>}
+      {remoteListings && <Route path="/listings/new" element={<RemoteCreateRoute />} />}
       <Route path="*" element={<ListingRoutes />} />
     </Routes>
   </BrowserRouter>

@@ -1,8 +1,9 @@
 import { DialogHeading } from './Shared'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { criteria, reviewReward, submitReview, type Account } from './mocks/reviews'
+import { criteria, reviewReward } from './mocks/reviews'
+import type { ReviewInput } from './api/reviews'
 
-type Props = { id: string; onClose: () => void; onSaved: (account: Account) => void }
+type Props = { onClose: () => void; onSave: (input: ReviewInput) => Promise<void> }
 
 type MonthProps = {
   label: string
@@ -56,7 +57,7 @@ function MonthPicker({ label, value, invalid, onChange }: MonthProps) {
   </>
 }
 
-export default function ReviewForm({ id, onClose, onSaved }: Props) {
+export default function ReviewForm({ onClose, onSave }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const submitted = useRef(false)
   const [scores, setScores] = useState(criteria.map(() => 0))
@@ -64,14 +65,15 @@ export default function ReviewForm({ id, onClose, onSaved }: Props) {
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   const [validate, setValidate] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState('')
+  const [saving, setSaving] = useState(false)
   const invalidStart = !start
   const invalidEnd = !end
   const reversed = !invalidStart && !invalidEnd && start > end
 
   useLayoutEffect(() => { dialog.current?.showModal() }, [])
 
-  function save(event: FormEvent) {
+  async function save(event: FormEvent) {
     event.preventDefault()
     if (submitted.current) return
     if (scores.includes(0) || !text.trim() || invalidStart || invalidEnd || reversed) {
@@ -80,17 +82,20 @@ export default function ReviewForm({ id, onClose, onSaved }: Props) {
       return
     }
     submitted.current = true
+    setSaving(true)
+    setFailed('')
     try {
-      onSaved(submitReview(id, { scores, text: text.trim(), period: start + '~' + end }))
-    } catch {
+      await onSave({ scores, text: text.trim(), start, end })
+    } catch (error) {
       submitted.current = false
-      setFailed(true)
+      setSaving(false)
+      setFailed(error instanceof Error ? error.message : '저장하지 못했어요. 다시 시도해주세요.')
     }
   }
 
-  return <dialog ref={dialog} aria-label="실거주 후기 작성" className="write-dialog" onCancel={onClose}>
+  return <dialog ref={dialog} aria-label="실거주 후기 작성" className="write-dialog" onCancel={event => saving ? event.preventDefault() : onClose()}>
     <form onSubmit={save}>
-      <DialogHeading className="review-heading" title="실거주 후기 작성" icon="write-close" onClose={onClose} />
+      <DialogHeading className="review-heading" title="실거주 후기 작성" icon="write-close" onClose={() => { if (!saving) onClose() }} />
       <p>등록하면 {reviewReward}포인트가 적립돼요.</p>
       {criteria.map((label, i) => <div key={label}>
         <div role="group" aria-label={label} className="rating-row">
@@ -118,8 +123,8 @@ export default function ReviewForm({ id, onClose, onSaved }: Props) {
       {validate && invalidStart && <small role="alert">거주 시작 월을 선택해 주세요.</small>}
       {validate && invalidEnd && <small role="alert">거주 종료 월을 선택해 주세요.</small>}
       {validate && reversed && <small role="alert">종료 월은 시작 월보다 빠를 수 없어요.</small>}
-      {failed && <small role="alert">저장에 실패했어요. 브라우저 저장 공간을 확인해 주세요.</small>}
-      <button className="review-primary" type="submit">등록하기</button>
+      {failed && <small role="alert">{failed}</small>}
+      <button className="review-primary" type="submit" disabled={saving}>{saving ? "등록 중…" : "등록하기"}</button>
     </form>
   </dialog>
 }

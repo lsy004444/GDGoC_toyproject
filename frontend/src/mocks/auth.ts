@@ -1,6 +1,7 @@
+import { readSession, remoteAuth } from '../api/session'
 import type { Campus } from './listings'
 
-export const codeLifetime = 180_000
+export const codeLifetime = 300_000
 export const schoolMail = /^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@sungshin\.ac\.kr$/i
 export const mailError = 'sungshin.ac.kr 학교 메일 주소를 입력해 주세요.'
 
@@ -39,6 +40,7 @@ export function login(email: string, keep: boolean) {
 }
 
 export function activeEmail() {
+  if (remoteAuth) return readSession()?.email ?? null
   return sessionStorage.getItem(sessionKey) ?? localStorage.getItem(sessionKey)
 }
 
