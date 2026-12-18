@@ -1,0 +1,12 @@
+# 비밀 키 (절대 올리면 안 됨)
+.env
+
+# 파이썬
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 에디터
+.vscode/
+.idea/
