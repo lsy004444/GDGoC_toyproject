@@ -6,10 +6,9 @@ import java.util.Map;
 
 public final class GeoUtils {
 
-    // TODO: 카카오맵에서 각 캠퍼스 정문 좌표를 확인해서 교체하기 (지금은 대략적인 값)
     private static final Map<Campus, double[]> GATES = Map.of(
-            Campus.SUJEONG, new double[]{37.5926, 127.0164},
-            Campus.UNJEONG, new double[]{37.6203, 127.0258}
+            Campus.SUJEONG, new double[]{37.5913, 127.0221},
+            Campus.UNJEONG, new double[]{37.6322, 127.0218}
     );
 
     private GeoUtils() {}
