@@ -28,7 +28,7 @@ export default function FilterSheet({ filters, onApply }: Props) {
     <div className="chips">
       {['유형', '월세', '보증금', '정렬'].map((label, i) =>
         <button key={label} aria-haspopup="dialog" className={active[i] ? 'active' : ''}
-          onClick={() => open(label)}>{label} ﹀</button>)}
+          onClick={() => open(label)}>{label}</button>)}
     </div>
     <dialog ref={dialog} className="filter-dialog" aria-label="필터"
       onClick={e => { if (e.target === e.currentTarget) dialog.current?.close() }}>

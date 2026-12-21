@@ -77,7 +77,6 @@ function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters:
 
   return (
     <main className="map-page">
-      <small className="map-caption">1 메인 · 지도</small>
       <header><Icon name="school" /><h1>성신여대</h1><Link to={loggedIn ? "/me" : "/login"} aria-label={loggedIn ? "마이페이지" : "로그인"}><Icon name="user" /></Link></header>
       <section className="filters">
         <nav className="campus" aria-label="캠퍼스 선택">
@@ -155,6 +154,28 @@ function ListingContact({ url }: { url?: string }) {
   </>
 }
 
+function DetailGallery({ item }: { item: Listing }) {
+  const [index, setIndex] = useState(0)
+  const placeholder = '/figma/house-placeholder.svg'
+  const photos = (item.userData?.photos ?? item.images ?? [item.photo])
+    .filter(src => src && src !== placeholder)
+
+  return <div className="detail-gallery">
+    {item.status === 'COMPLETED' && <span className="completed-badge">거래 완료</span>}
+    <div className="detail-photos" onScroll={event => {
+      const { scrollLeft, clientWidth } = event.currentTarget
+      if (clientWidth) setIndex(Math.max(0, Math.round(scrollLeft / clientWidth)))
+    }}>
+      {photos.length ? photos.map((src, i) =>
+        <img key={i} className="photo" src={src} alt={item.title + ' 사진 ' + (i + 1)} />)
+        : <img className="photo" src={placeholder} alt="등록된 사진이 없어요" />}
+    </div>
+    {photos.length > 0 && <span className="photo-count" aria-live="polite">
+      {Math.min(index + 1, photos.length)}/{photos.length}
+    </span>}
+  </div>
+}
+
 function ListingDetail({ items }: { items: Listing[] }) {
   const navigate = useNavigate()
   const { account, setAccount, email: accountEmail } = useAccount()
@@ -178,13 +199,7 @@ function ListingDetail({ items }: { items: Listing[] }) {
             navigate(campusPath(item.campusId), { replace: true })
           } : undefined} />
       </header>
-      <div className="detail-gallery">
-        {item.status === 'COMPLETED' && <span className="completed-badge">거래 완료</span>}
-        <div className="detail-photos">
-          {(item.userData?.photos ?? item.images ?? [item.photo]).map((src, i) =>
-            <img key={i} className="photo" src={src} alt={item.title + ' 사진 ' + (i + 1)} />)}
-        </div>
-      </div>
+        <DetailGallery key={item.id} item={item} />
       <div className="tabs">
         <button aria-pressed={!reviewing} onClick={() => setParams({}, { replace: true })}>매물 정보</button>
         <button disabled={remoteAuth && !remoteListings} aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
@@ -205,7 +220,10 @@ function ListingDetail({ items }: { items: Listing[] }) {
         {item.campusId === 'sujeong' && <small>개인정보 보호를 위해 대략적인 위치만 표시해요.</small>}
         <p>{item.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</p>
         <p>{item.description}</p>
-        {!remoteListings && <footer><Icon name="user" /> 성신자취생　<small>학교 메일 인증 완료</small></footer>}
+          {!remoteListings && <footer className="listing-author">
+            <span className="author-avatar"><Icon name="user" /></span>
+            <div>성신자취생<small>학교 메일 인증 완료</small></div>
+          </footer>}
       </section>}
       {item.status === 'COMPLETED'
         ? <div className="contact-bar completed-bar"><small>거래 완료된 매물이에요</small>

@@ -1,8 +1,7 @@
 .listing-menu > button { display: grid; place-items: center; width: 44px; height: 44px; margin-inline: -10px }
 #listing-actions { inset: auto; margin: 0; width: 180px; padding: 6px 0; border: 1px solid #e5e5e5; border-radius: 12px; box-shadow: 0 4px 14px #0002; color: inherit }
 #listing-actions > * { display: block; padding: 0 20px; width: 100%; text-align: left; line-height: 44px; font-weight: 500 }
-dialog.report { inset: 0; margin: auto; height: fit-content; max-height: calc(100dvh - 24px) }
-.report form { padding: 20px }
+.report form { padding: 20px 20px calc(20px + env(safe-area-inset-bottom)) }
 .report fieldset { border: 0; margin: 20px 0 16px; padding: 0; min-width: 0 }
 .report legend { padding: 0; color: #525252 }
 .report fieldset label { display: flex; align-items: center; gap: 12px; min-height: clamp(44px, 7.2dvh, 60px); padding-top: 12px }
@@ -19,7 +18,7 @@ dialog.delete-confirm { inset: 0; margin: auto; height: fit-content; padding: 22
 .delete-confirm button:last-child { background: #ac3026; color: white }
 .delete-confirm button:disabled { opacity: .65 }
 @media (max-height: 680px) {
-  .report form { padding: 14px }
+  .report form { padding: 14px 14px calc(14px + env(safe-area-inset-bottom)) }
   .report fieldset { margin: 8px 0 }
   .report fieldset label { padding-top: 0 }
   .report textarea { height: 72px; margin-bottom: 12px }

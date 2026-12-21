@@ -72,11 +72,18 @@ strong { font-size: 18px }
 .warning { margin-left: 6px; border: none; padding: 3px 0; width: 70px; text-align: center; background: url('/figma/warning.svg') center no-repeat; color: #886400; font-weight: bold }
 dialog { position: fixed; inset: auto 0 calc(12px + max(28px, env(safe-area-inset-bottom))); margin: 0 auto; max-width: none; width: min(364px, 100% - 24px); height: 420px; max-height: calc(100dvh - 24px - max(28px, env(safe-area-inset-bottom))); overflow-y: auto; overscroll-behavior: contain; border: none; border-radius: 16px; padding: 0; color: inherit; box-shadow: 0 10px 24px #0003 }
 dialog::backdrop { background: #00000059 }
-.listing-preview {
-  inset: 0;
-  margin: auto;
+dialog.listing-preview, dialog.report {
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: min(390px, 100%);
   height: fit-content;
-  max-height: calc(100dvh - 24px);
+  max-height: calc(100dvh - max(24px, env(safe-area-inset-top)));
+  border-radius: 20px 20px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.listing-preview article {
+  padding-bottom: calc(20px + env(safe-area-inset-bottom));
 }
 article { padding: 20px }
 article h2 { line-height: 44px }
@@ -152,6 +159,15 @@ footer { border-top: 1px solid #eee; margin-top: 20px; padding: 16px 0 }
 .primary:hover { background: #634689; color: white }
 
 .detail-gallery { position: relative }
+.photo-count {
+  position: absolute; right: 16px; bottom: 12px; padding: 4px 10px; border-radius: 20px;
+  background: rgb(0 0 0 / 60%); color: white; font-size: 12px; line-height: 16px;
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.listing-author { display: flex; align-items: center; gap: 12px; line-height: 1.4; font-weight: 600 }
+.author-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #eee }
+.author-avatar img { width: 20px; height: 20px }
+.listing-author small { display: block; margin-top: 3px; color: #626262; font-weight: 400 }
 .completed-badge { position: absolute; top: 16px; left: 16px; padding: 8px 12px; border-radius: 6px; color: white; background: #262626 }
 .listing-detail:has(.completed-bar) { padding-bottom: calc(var(--bar-height) + 30px) }
 .completed-bar { display: grid; gap: 8px; text-align: center }

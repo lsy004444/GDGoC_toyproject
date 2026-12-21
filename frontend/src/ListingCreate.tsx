@@ -347,11 +347,9 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
           {campus.id === 'sujeong' && <div className="sample-lines">
             <img src="/figma/create-map-line.svg" alt="" /><img src="/figma/create-map-path.svg" alt="" />
           </div>}
-          <span>위치 미니맵 · 예시 지도</span>
           <b><img src="/figma/pin.svg" alt="" /> 매물 위치</b>
           <b><img src="/figma/pin.svg" alt="" /> {campus.name} 정문</b>
         </div>
-        <small>정문까지 도보 약 7분 · 테스트 좌표</small>
       </div>
       </>}
       <div>태그
