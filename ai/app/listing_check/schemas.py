@@ -25,7 +25,7 @@ class SimilarListing(BaseModel):
 
 class Report(BaseModel):
     # 피그마 "2-3 신고" 화면의 사유 5개: 허위 매물 / 이미 거래됨 / 연락 링크 오류 / 부적절한 내용 / 기타
-    reason: Literal["FAKE", "ALREADY_DEALT", "BROKEN_LINK", "INAPPROPRIATE", "ETC"]
+    reason: Literal["FAKE", "COMPLETED", "LINK_ERROR", "INAPPROPRIATE", "ETC"]
     detail: Optional[str] = None  # 상세 내용 (선택)
 
 

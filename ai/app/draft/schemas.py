@@ -25,7 +25,7 @@ class DraftResponse(BaseModel):
     # 유형: 양도 / 단기 2주 이하 / 단기 2주~1달 / 단기 1달~3달 / 룸메
     deposit: Optional[int] = None  # 보증금 (만원)
     rent: Optional[int] = None  # 월세 (만원)
-    availableFrom: Optional[str] = None  # 입주 가능일 "YYYY-MM"
+    availableFrom: Optional[str] = None  # 입주 가능일 "YYYY-MM-DD", 일을 모르면 "YYYY-MM"
     tags: List[str] = []  # 태그
     description: Optional[str] = None  # 설명
     missingFields: List[str] = []  # 메모에 없어서 못 채운 칸
