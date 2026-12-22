@@ -11,7 +11,8 @@ export type MyReview = {
 }
 export type Me = {
   userId: number; email: string; nickname: string; campus: CampusCode; point: number
-  criteria: string[]; myListings: MyListing[]; myReviews: MyReview[]
+  criteria: string[]; myListings: MyListing[]; myReviews: MyReview[];
+  likedListings: MyListing[]
 }
 
 export async function getMe(signal: AbortSignal) {

@@ -16,6 +16,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.daebangeo.domain.ai.service.AiService;
 import com.daebangeo.domain.listing.entity.AiStatus;
+import com.daebangeo.domain.listing.entity.ListingLike;
+import com.daebangeo.domain.listing.repository.ListingLikeRepository;
+import com.daebangeo.domain.listing.dto.ListingDto.LikeResponse;
 
 import java.util.Comparator;
 import java.util.List;
@@ -32,6 +35,7 @@ public class ListingService {
     private final ReviewRepository reviewRepository;
     private final ReviewUnlockRepository reviewUnlockRepository;
     private final AiService aiService;
+    private final ListingLikeRepository listingLikeRepository;
 
     // 7. 등록
     @Transactional
@@ -59,9 +63,10 @@ public class ListingService {
         var similar = listingRepository.findTop20ByCampusAndIdNotOrderByIdDesc(req.campus(), listing.getId());
         var result = aiService.checkListing(listing, similar);
         if (result != null && result.verdict() != null) {
-            String reasons = result.reasons() == null ? "" : result.reasons().stream()
-                    .map(r -> r.code() + ": " + r.message())
-                    .collect(java.util.stream.Collectors.joining("\n"));
+            // ai_reasons 컬럼이 JSON 타입이라 JSON 배열로 저장
+            String reasons = result.reasons() == null ? "[]" : result.reasons().stream()
+                    .map(r -> "{\"code\":\"" + jsonEscape(r.code()) + "\",\"message\":\"" + jsonEscape(r.message()) + "\"}")
+                    .collect(java.util.stream.Collectors.joining(",", "[", "]"));
             listing.applyAiResult(AiStatus.valueOf(result.verdict()), reasons);
         }
 
@@ -94,6 +99,7 @@ public class ListingService {
         Listing listing = getOwnedListing(userId, listingId);
         reviewUnlockRepository.deleteByListingId(listingId);
         reviewRepository.deleteByListingId(listingId);
+        listingLikeRepository.deleteByListingId(listingId);
         listingRepository.delete(listing);
     }
 
@@ -139,8 +145,29 @@ public class ListingService {
                 l.getAiStatus(), l.getAiReasons(),
                 reviewRepository.countByListingId(listingId),
                 new Writer(l.getUser().getId(), l.getUser().getNickname(), true),
-                isMine, false, // TODO(3주차): 찜 여부
+                isMine, userId != null && listingLikeRepository.existsByUserIdAndListingId(userId, listingId),
                 l.getCreatedAt());
+    }
+
+    // 찜하기 (이미 찜했으면 그대로)
+    @Transactional
+    public LikeResponse like(Long userId, Long listingId) {
+        if (!listingLikeRepository.existsByUserIdAndListingId(userId, listingId)) {
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
+            Listing listing = listingRepository.findById(listingId)
+                    .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
+            listingLikeRepository.save(new ListingLike(user, listing));
+        }
+        return new LikeResponse(true);
+    }
+
+    // 찜 취소
+    @Transactional
+    public LikeResponse unlike(Long userId, Long listingId) {
+        listingLikeRepository.findByUserIdAndListingId(userId, listingId)
+                .ifPresent(listingLikeRepository::delete);
+        return new LikeResponse(false);
     }
 
     private Listing getOwnedListing(Long userId, Long listingId) {
@@ -148,5 +175,11 @@ public class ListingService {
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
         if (!listing.isOwner(userId)) throw new CustomException(ErrorCode.FORBIDDEN);
         return listing;
+    }
+
+    private static String jsonEscape(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\n", "\\n").replace("\r", "").replace("\t", " ");
     }
 }

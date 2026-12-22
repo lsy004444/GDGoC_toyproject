@@ -84,4 +84,7 @@ public class ListingDto {
                     thumb, l.getWalkMinutes(), l.getCampus(), l.getStatus(), l.getAiStatus());
         }
     }
+
+    // 찜
+    public record LikeResponse(boolean liked) {}
 }

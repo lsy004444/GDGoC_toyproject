@@ -1,4 +1,4 @@
-import { isAxiosError } from 'axios'
+﻿import { isAxiosError } from 'axios'
 import { api, unwrap, type ApiResponse } from './client'
 import { campusCode, campusId, readSession, type CampusCode } from './session'
 import { campuses, listings, type Campus, type Listing } from '../mocks/listings'
@@ -63,7 +63,7 @@ type ListItem = {
 type Detail = Omit<ListItem, 'thumbnailUrl'> & {
   status: ListingStatus; images: string[]; tags: string[]; description: string | null
   contactLink: string; moveInDate: string | null; moveInImmediately: boolean
-  reviewCount: number; isMine: boolean; createdAt: string
+  reviewCount: number; isMine: boolean; createdAt: string; isLiked: boolean
 }
 
 function toListing(row: ListItem | Detail): Listing {
@@ -85,7 +85,7 @@ function toListing(row: ListItem | Detail): Listing {
     images: detail?.images.length ? detail.images : undefined,
     postedAt: detail?.createdAt ?? '', description: detail?.description ?? '', tags: detail?.tags ?? [],
     status: detail?.status ?? 'ACTIVE', aiStatus, warning: aiStatus === 'REVIEW',
-    isMine: detail?.isMine, reviewCount: detail?.reviewCount,
+    isMine: detail?.isMine, isLiked: detail?.isLiked, reviewCount: detail?.reviewCount,
     moveInDate: detail?.moveInDate, moveInImmediately: detail?.moveInImmediately,
     openChatUrl: link?.startsWith('https://open.kakao.com/') ? link : undefined,
     x: Math.max(15, Math.min(85, 50 + (lng - campus.lng) * 14000)),

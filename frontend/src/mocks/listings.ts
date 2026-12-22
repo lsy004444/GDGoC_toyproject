@@ -1,4 +1,4 @@
-import type { AiStatus, ListingStatus } from '../listingTypes'
+﻿import type { AiStatus, ListingStatus } from '../listingTypes'
 export const campuses = [
   { id: 'sujeong', name: '수정캠퍼스', lat: 37.59149, lng: 127.02245 },
   { id: 'woonjeong', name: '운정그린캠퍼스', lat: 37.63205, lng: 127.02714 },
@@ -49,4 +49,5 @@ export type Listing = Omit<typeof listings[number], 'warning' | 'openChatUrl' | 
     endDate: string
     memo: string
   }
+  isLiked?: boolean
 }
