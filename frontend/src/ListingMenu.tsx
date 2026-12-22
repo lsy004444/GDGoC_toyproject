@@ -49,9 +49,12 @@ function Report({ id, finish }: { id: string; finish: (submitted: boolean) => vo
   </dialog>
 }
 
-type MenuProps = { id: string; own: boolean; completed: boolean; onDelete?: () => Promise<void> }
+type MenuProps = {
+  id: string; own: boolean; completed: boolean
+  onDelete?: () => Promise<void>; onToggleStatus?: () => Promise<void>
+}
 
-export default function ListingMenu({ id, own, completed, onDelete }: MenuProps) {
+export default function ListingMenu({ id, own, completed, onDelete, onToggleStatus }: MenuProps) {
   const confirm = useRef<HTMLDialogElement>(null)
   const pending = useRef(false)
   const [deleting, setDeleting] = useState(false)
@@ -98,6 +101,11 @@ export default function ListingMenu({ id, own, completed, onDelete }: MenuProps)
       event.currentTarget.style.right = Math.max(12, window.innerWidth - rect.right) + 'px'
     }}>
       {own ? <>
+        {onToggleStatus && <button onClick={async () => {
+          close()
+          try { await onToggleStatus() }
+          catch { setNotice('거래 상태를 바꾸지 못했어요. 다시 시도해주세요.') }
+        }}>{completed ? '다시 거래중으로' : '거래 완료로 변경'}</button>}
         {(!completed || !onDelete) && <Link to={'/listings/' + id + '/edit'}>수정하기</Link>}
         {onDelete && <button className="delete-action" onClick={() => {
           close()
