@@ -340,11 +340,12 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
       </div>
 
       <div>
-        <div className="address-heading">주소
+        <div>주소</div>
+        <div className="address-row">
+          <div className="selected-address" title={location?.address} aria-live="polite">{location?.address ?? (editingRemote ? '변경하지 않으면 기존 주소와 위치를 유지해요.' : '주소를 검색해주세요.')}</div>
           <button type="button" aria-haspopup="dialog" disabled={saving}
             onClick={() => setSearching(true)}>{location || editingRemote ? '주소 재검색' : '주소 검색'}</button>
         </div>
-        <div className="selected-address" aria-live="polite">{location?.address ?? (editingRemote ? '변경하지 않으면 기존 주소와 위치를 유지해요.' : '주소를 검색해주세요.')}</div>
         <small>동·호수는 입력하지 않아요.<br />상세 주소는 공개되지 않아요.</small>
       </div>
       {editingRemote ? <div>기준 캠퍼스 · {campus.name}</div> : <div>기준 캠퍼스
