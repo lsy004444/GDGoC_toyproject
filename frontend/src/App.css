@@ -204,3 +204,14 @@ footer { border-top: 1px solid #eee; margin-top: 20px; padding: 16px 0 }
 .completed-bar { display: grid; gap: 8px; text-align: center }
 .completed-bar button:disabled { opacity: .55 }
 .reward-link { display: block; text-align: center; padding: 14px; margin-bottom: 16px; border: 1px solid #aa98c6; border-radius: 12px }
+
+.detail-loading {
+  min-height: calc(100dvh - 56px - var(--bar-height));
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  padding: 20px;
+  text-align: center;
+}
+.detail-loading progress { width: 96px; accent-color: #7455a0 }
