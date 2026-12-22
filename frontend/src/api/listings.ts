@@ -34,9 +34,9 @@ export async function createListing(body: CreateListing) {
 
 type Editable = Omit<CreateListing, 'address' | 'lat' | 'lng' | 'campus'>
 
-export async function updateListing(item: Listing, next: Editable) {
+export async function updateListing(item: Listing, next: Editable, location: Pick<CreateListing, 'address' | 'lat' | 'lng'> | null) {
   if (!item.isMine || !/^\d+$/.test(item.id)) throw new Error('수정할 수 없는 매물이에요.')
-  const changes: Partial<Editable> = {}
+  const changes: Partial<CreateListing> = location ? { ...location } : {}
   if (next.title !== item.title) changes.title = next.title
   if (next.type !== typeCode(item.type)) changes.type = next.type
   if (next.deposit !== item.deposit) changes.deposit = next.deposit
