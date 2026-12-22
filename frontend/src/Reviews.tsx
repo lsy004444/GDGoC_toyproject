@@ -134,7 +134,12 @@ export default function Reviews({ onCount, id, own, account, setAccount }: Props
       {selected.length > 0 && <div className="review-match">
         <strong>{match}%</strong>내 기준 적합도
         <progress value={match} max={100} />
-        <small>{selected.map(i => criteria[i] + ' ' + scores[i].toFixed(1)).join(' · ')} (별점으로 계산)</small>
+        <small>{selected.map(i => {
+          const average = scores[i]
+          // 별점은 1~5점이며 누락값을 대신하는 0에는 기호를 붙이지 않는다.
+          const mark = average === 0 ? '' : average >= 4 ? ' ✓' : ' △'
+          return criteria[i] + ' ' + average.toFixed(1) + mark
+        }).join(' · ')} (별점으로 계산)</small>
       </div>}
       <div className="review-scores">
         {scores.map((score, i) => <div key={i}>{criteria[i]}
