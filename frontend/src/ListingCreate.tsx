@@ -4,7 +4,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { types } from './filters'
 import { createListing, remoteListings, updateListing } from './api/listings'
 import { campusCode } from './api/session'
-import { typeCode } from './listingTypes'
+import { typeCode, typeLabels } from './listingTypes'
+import { requestListingDraft, validMemo, type DraftResponse } from './api/ai'
 import { isAxiosError } from 'axios'
 import { uploadImage } from './api/images'
 import { ownerId, readPhoto, saveListing } from './mocks/listingStore'
@@ -20,11 +21,28 @@ const actions = {
 
 type Props = { items?: Listing[]; onSaved?: (item: Listing) => void }
 type Photo = { preview: string; file?: File; url?: string }
+type FormDraft = { fields: Partial<DraftFields>; type?: string; tags: string[]; month?: string }
 
 function validDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const date = new Date(value + 'T00:00:00Z')
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
+function toFormDraft(data: DraftResponse): FormDraft {
+  const fields: Partial<DraftFields> = {}
+  if (data.title?.trim()) fields.title = data.title.trim()
+  if (data.description?.trim()) fields.description = data.description.trim()
+  if (data.deposit != null) fields.deposit = String(data.deposit)
+  if (data.rent != null) fields.rent = String(data.rent)
+  const date = data.availableFrom?.trim() ?? ''
+  if (validDate(date)) fields.moveIn = date
+  return {
+    fields,
+    type: data.type ? typeLabels[typeCode(data.type)] : undefined,
+    tags: data.tags?.map(tag => tag.trim()).filter(Boolean) ?? [],
+    month: /^\d{4}-(0[1-9]|1[0-2])$/.test(date) ? date : '',
+  }
 }
 
 export default function ListingCreate(props: Props) {
@@ -113,42 +131,50 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
   const [immediate, setImmediate] = useState(data?.immediate ?? item?.moveInImmediately ?? false)
   const edited = useRef(new Set<string>())
   const timer = useRef<number | undefined>(undefined)
+  const draftRequest = useRef<AbortController | null>(null)
+  const [suggestedMonth, setSuggestedMonth] = useState('')
+  const invalidMemo = !validMemo(memo)
   const busy = status === 'loading'
 
   useEffect(() => {
     window.scrollTo(0, 0)
     return () => {
       window.clearTimeout(timer.current)
+        draftRequest.current?.abort()
       upload.current?.abort()
     }
   }, [])
 
-  function generate() {
-    if (busy || !memo.trim()) return
+  async function generate() {
+    if (busy || invalidMemo || draftRequest.current || submitting.current) return
+    const controller = new AbortController()
+    draftRequest.current = controller
     setStatus('loading')
-    timer.current = window.setTimeout(() => {
-      const draft = mockDraft(memo)
-      if (!draft) {
-        setStatus('error')
-        return
+    try {
+      if (!remoteListings) {
+        await new Promise<void>(resolve => { timer.current = window.setTimeout(resolve, 1200) })
       }
-      // 생성 요청 이후 입력한 값도 직접 수정한 항목으로 유지한다.
+      const draft: FormDraft | null = remoteListings
+        ? toFormDraft(await requestListingDraft(memo, controller.signal))
+        : mockDraft(memo)
+      if (controller.signal.aborted) return
+      if (!draft) throw new Error('초안 생성 실패')
+      // 응답 시점에 확인해야 요청 도중 수정한 값도 보존된다.
       const next = { ...draft.fields }
       for (const key of Object.keys(empty) as (keyof DraftFields)[]) {
-        if (edited.current.has(key)) delete next[key]
+        if (edited.current.has(key) || !next[key]?.trim()) delete next[key]
       }
-      setFields(current => {
-        const result = { ...current }
-        for (const key of Object.keys(empty) as (keyof DraftFields)[]) {
-          if (!edited.current.has(key)) result[key] = next[key] ?? (item ? current[key] : '')
-        }
-        return result
-      })
-      setGenerated(next)
-      if (!edited.current.has('tags')) setTags(draft.tags)
-      if (!edited.current.has('type')) setType(draft.type ?? item?.type ?? types[0])
+      setFields(current => ({ ...current, ...next }))
+      setGenerated(current => ({ ...current, ...next }))
+      if (draft.tags.length && !edited.current.has('tags')) setTags(draft.tags)
+      if (draft.type && !edited.current.has('type')) setType(draft.type)
+      setSuggestedMonth(draft.month ?? '')
       setStatus('success')
-    }, 1200)
+    } catch {
+      if (!controller.signal.aborted) setStatus('error')
+    } finally {
+      draftRequest.current = null
+    }
   }
 
   function field(key: keyof DraftFields, label: string, placeholder = '') {
@@ -267,14 +293,15 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
     <form noValidate onSubmit={submit}>
       <section className="draft-box">
         <h2>✧ AI로 작성하기</h2>
-        <p role={status === 'error' ? 'alert' : 'status'}>
-          {status === 'error' ? '정보를 채우지 못했어요. 메모를 조금 더 자세히 적고 다시 시도해주세요.'
+        <p role={status === 'error' || (invalidMemo && memo.length > 0) ? 'alert' : 'status'}>
+          {invalidMemo && memo.length > 0 ? '앞뒤 공백을 제외하고 메모를 2~1,000자로 입력해주세요.'
+            : status === 'error' ? '초안을 만들지 못했어요. 입력한 내용은 그대로예요. 직접 작성하거나 다시 시도해주세요.'
             : status === 'success' ? 'AI가 채운 항목은 보라색으로 표시돼요. 확인 후 수정해주세요.'
             : '메모를 적으면 매물 정보를 채워드려요.'}
         </p>
         <textarea aria-label="매물 메모" placeholder={exampleMemo} value={memo} readOnly={busy}
           onChange={e => setMemo(e.target.value)} />
-        <button type="button" disabled={busy || !memo.trim()} aria-busy={busy} onClick={generate}>{actions[status]}</button>
+        <button type="button" disabled={busy || invalidMemo || saving} aria-busy={busy} onClick={generate}>{actions[status]}</button>
       </section>
       <div>사진 ({photos.length}/10) · 최소 3장
         <div className="photo-strip">
@@ -303,9 +330,13 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
       <div className="create-pair">{field('deposit', '보증금 (만원)')}{field('rent', '월세 (만원)')}</div>
       <div>{field('moveIn', '입주 가능일', remoteListings ? 'YYYY-MM-DD' : '연도와 월을 확인해 입력해주세요')}
         {remoteListings && !immediate && <small role={moveIn && incompleteDate ? 'alert' : undefined}>
+          {suggestedMonth && !moveIn && `AI가 제안한 입주 월은 ${suggestedMonth}입니다. `}
           입주 가능일은 일자까지 입력해주세요. 예시 2027-03-15 (YYYY-MM-DD)
         </small>}
-        <label className="immediate"><input type="checkbox" checked={immediate} onChange={e => setImmediate(e.target.checked)} />즉시 입주</label>
+        <label className="immediate"><input type="checkbox" checked={immediate} onChange={e => {
+          edited.current.add('moveIn')
+          setImmediate(e.target.checked)
+        }} />즉시 입주</label>
         {!remoteListings && <label>종료일 (단기 매물만)<input type="date" disabled={!shortTerm} value={endDate} onChange={e => setEndDate(e.target.value)} /></label>}
       </div>
       {editingRemote ? <div>기준 캠퍼스 · {campus.name}<small>기존 주소와 위치를 유지해요.</small></div> : <>
@@ -316,11 +347,9 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
           {campus.id === 'sujeong' && <div className="sample-lines">
             <img src="/figma/create-map-line.svg" alt="" /><img src="/figma/create-map-path.svg" alt="" />
           </div>}
-          <span>위치 미니맵 · 예시 지도</span>
           <b><img src="/figma/pin.svg" alt="" /> 매물 위치</b>
           <b><img src="/figma/pin.svg" alt="" /> {campus.name} 정문</b>
         </div>
-        <small>정문까지 도보 약 7분 · 테스트 좌표</small>
       </div>
       </>}
       <div>태그

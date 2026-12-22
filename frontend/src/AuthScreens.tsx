@@ -49,7 +49,6 @@ export function Login() {
       {error && <small role="alert">{error}</small>}
       <button className="primary" disabled={busy}>로그인</button>
       <Link to="/signup">아직 계정이 없나요? 회원가입</Link>
-      {!remoteAuth && <small>화면 확인용 로그인이에요.<br />실제 메일 인증은 진행되지 않아요.</small>}
     </form>
   </main>
 }

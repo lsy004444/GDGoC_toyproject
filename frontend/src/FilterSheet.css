@@ -1,4 +1,12 @@
 ﻿.chips .active { background: #f3eef9; border-color: #7455a0; color: #67468f }
+.chips button { display: flex; align-items: center; justify-content: center; gap: 5px }
+.chips button::after {
+  content: '';
+  width: 6px;
+  height: 4px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
 .filter-dialog { height: auto; bottom: max(28px, env(safe-area-inset-bottom)) }
 .filter-dialog form { padding: 20px; display: grid; gap: 20px }
 .filter-title, .choices, .filter-actions, .amount { display: flex; align-items: center; gap: 8px }
