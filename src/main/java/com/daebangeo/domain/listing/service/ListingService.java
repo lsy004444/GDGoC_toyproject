@@ -170,6 +170,15 @@ public class ListingService {
         return new LikeResponse(false);
     }
 
+    // 21. 거래 상태 변경 (작성자만)
+    @Transactional
+    public StatusResponse changeStatus(Long userId, Long listingId, ListingStatus status) {
+        if (status == null) throw new CustomException(ErrorCode.INVALID_INPUT);
+        Listing listing = getOwnedListing(userId, listingId);
+        listing.changeStatus(status);
+        return new StatusResponse(listing.getId(), listing.getStatus());
+    }
+
     private Listing getOwnedListing(Long userId, Long listingId) {
         Listing listing = listingRepository.findById(listingId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));

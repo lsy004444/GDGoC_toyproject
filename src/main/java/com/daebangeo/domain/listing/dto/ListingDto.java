@@ -87,4 +87,7 @@ public class ListingDto {
 
     // 찜
     public record LikeResponse(boolean liked) {}
+    // 21. 거래 상태 변경
+    public record StatusRequest(ListingStatus status) {}
+    public record StatusResponse(Long listingId, ListingStatus status) {}
 }

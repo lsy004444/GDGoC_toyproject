@@ -69,6 +69,14 @@ public class ListingController {
         return ApiResponse.ok(null);
     }
 
+    // 21. 거래 상태 변경 (로그인 필요)
+    @PatchMapping("/{listingId}/status")
+    public ApiResponse<StatusResponse> changeStatus(@AuthenticationPrincipal Long userId,
+                                                    @PathVariable Long listingId,
+                                                    @RequestBody StatusRequest req) {
+        return ApiResponse.ok(listingService.changeStatus(userId, listingId, req.status()));
+    }
+
     // 찜하기 (로그인 필요)
     @PostMapping("/{listingId}/like")
     public ApiResponse<LikeResponse> like(@AuthenticationPrincipal Long userId,
