@@ -99,7 +99,7 @@ def convert(row, idx, rnd):
 
     good = " ".join(row["좋았던 점"].split())
     bad = " ".join(row["아쉬웠던 점"].split())
-    description = f"관리비 {row['관리비'].strip()}.\n좋았던 점: {good}\n아쉬운 점: {bad}"
+        description = f"💰 관리비 {row['관리비'].strip()}.\n✨ 이런 점이 좋아요\n{good}"
 
     listing = {
         "title": clip(f"{area} {room}" + (" 양도" if transfer else ""), 50),
