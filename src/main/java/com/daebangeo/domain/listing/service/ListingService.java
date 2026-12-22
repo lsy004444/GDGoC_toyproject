@@ -63,9 +63,10 @@ public class ListingService {
         var similar = listingRepository.findTop20ByCampusAndIdNotOrderByIdDesc(req.campus(), listing.getId());
         var result = aiService.checkListing(listing, similar);
         if (result != null && result.verdict() != null) {
-            String reasons = result.reasons() == null ? "" : result.reasons().stream()
-                    .map(r -> r.code() + ": " + r.message())
-                    .collect(java.util.stream.Collectors.joining("\n"));
+            // ai_reasons 컬럼이 JSON 타입이라 JSON 배열로 저장
+            String reasons = result.reasons() == null ? "[]" : result.reasons().stream()
+                    .map(r -> "{\"code\":\"" + jsonEscape(r.code()) + "\",\"message\":\"" + jsonEscape(r.message()) + "\"}")
+                    .collect(java.util.stream.Collectors.joining(",", "[", "]"));
             listing.applyAiResult(AiStatus.valueOf(result.verdict()), reasons);
         }
 
@@ -174,5 +175,11 @@ public class ListingService {
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
         if (!listing.isOwner(userId)) throw new CustomException(ErrorCode.FORBIDDEN);
         return listing;
+    }
+
+    private static String jsonEscape(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\n", "\\n").replace("\r", "").replace("\t", " ");
     }
 }
