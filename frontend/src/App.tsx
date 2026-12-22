@@ -13,7 +13,7 @@ import Reviews from './Reviews'
 import { reviewReward, reviews } from './mocks/reviews'
 import ResultsSheet from './ResultsSheet'
 import ListingMap, { type Viewport } from './ListingMap'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { campuses, type Campus, type Listing } from './mocks/listings'
 import './App.css'
@@ -114,7 +114,7 @@ function MapPage({ listings, filters, onApply }: { listings: Listing[]; filters:
           <Price item={selected} />
           <p>{selected.title}</p>
           <p>{selected.type} · 도보 약 {selected.minutes}분</p>
-          <Link to={`/listings/${selected.id}`}>매물 상세 보기<Icon name="forward" /></Link>
+          <Link state={{ campusId: selected.campusId }} to={`/listings/${selected.id}`}>매물 상세 보기<Icon name="forward" /></Link>
         </article>}
       </dialog>
     </main>
@@ -176,6 +176,22 @@ function DetailGallery({ item }: { item: Listing }) {
   </div>
 }
 
+function DetailFrame({ campusId, children, actions }: {
+  campusId?: Campus['id']; children: ReactNode; actions?: ReactNode
+}) {
+  const { state, pathname } = useLocation()
+  const back = campusPath(campusId ?? state?.campusId ?? 'sujeong')
+  useLayoutEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  return <main className="listing-detail">
+    <header>
+      <Link aria-label="지도로 돌아가기" to={back}><Icon name="back" /></Link>
+      <h1>매물 상세</h1>
+      {actions}
+    </header>
+    {children}
+  </main>
+}
+
 function ListingDetail({ items }: { items: Listing[] }) {
   const navigate = useNavigate()
   const { account, setAccount, email: accountEmail } = useAccount()
@@ -184,22 +200,20 @@ function ListingDetail({ items }: { items: Listing[] }) {
   const [params, setParams] = useSearchParams()
   const [serverCount, setServerCount] = useState<number>()
   const reviewing = (!remoteAuth || remoteListings) && params.get('tab') === 'reviews'
-  useEffect(() => { window.scrollTo(0, 0) }, [listingId])
   const item = items.find(row => row.id === listingId)
-  if (!item) return <main className="info">매물을 찾을 수 없습니다. <Link to="/">지도로 돌아가기</Link></main>
+  if (!item) return <DetailFrame><p className="info" role="alert">매물을 찾을 수 없습니다. <Link to="/">지도로 돌아가기</Link></p></DetailFrame>
 
   return (
-    <main className="listing-detail">
-      <header><Link aria-label="지도로 돌아가기" to={campusPath(item.campusId)}><Icon name="back" /></Link>
-        <h1>매물 상세</h1><Icon name="heart" />
+    <DetailFrame campusId={item.campusId} actions={<>
+        <Icon name="heart" />
         <ListingMenu key={item.id} id={item.id} own={remoteListings ? !!item.isMine : item.userData?.owner === ownerId()}
           completed={item.status === 'COMPLETED'}
           onDelete={remoteListings && item.isMine ? async () => {
             await deleteListing(item.id)
             navigate(campusPath(item.campusId), { replace: true })
           } : undefined} />
-      </header>
-        <DetailGallery key={item.id} item={item} />
+    </>}>
+      <DetailGallery key={item.id} item={item} />
       <div className="tabs">
         <button aria-pressed={!reviewing} onClick={() => setParams({}, { replace: true })}>매물 정보</button>
         <button disabled={remoteAuth && !remoteListings} aria-pressed={reviewing} onClick={() => setParams({ tab: 'reviews' }, { replace: true })}>
@@ -231,7 +245,7 @@ function ListingDetail({ items }: { items: Listing[] }) {
         : item.isMine || item.userData?.owner === ownerId()
         ? <div className="contact-bar"><Link className="contact edit-link" to={'/listings/' + item.id + '/edit'}>수정하기</Link></div>
         : <ListingContact key={"contact-" + item.id} url={item.openChatUrl} />}
-    </main>
+    </DetailFrame>
   )
 }
 
@@ -252,16 +266,21 @@ function RemoteDetail({ id, editing }: { id: string; editing: boolean }) {
     })
     return () => controller.abort()
   }, [id])
-  if (failed) return <LoadError />
-  if (!items) return <p role="status">매물 상세를 불러오는 중이에요.</p>
+  if (failed) return <DetailFrame><LoadError /></DetailFrame>
+  if (!items) return <DetailFrame>
+    <div className="detail-loading" role="status">
+      <progress aria-label="매물 상세 로딩" />
+      매물 상세를 불러오는 중이에요.
+    </div>
+  </DetailFrame>
   return editing ? <ListingCreate items={items} /> : <ListingDetail items={items} />
 }
 
 function LoadError() {
-  return <main className="info"><p role="alert">매물을 불러올 수 없어요.
+  return <section className="info"><p role="alert">매물을 불러올 수 없어요.
     {remoteListings ? ' 서버 연결과 API 설정을 확인해주세요.' : ' 브라우저 저장 공간을 확인해주세요.'}</p>
     <button onClick={() => window.location.reload()}>다시 시도</button> · <Link to="/">지도로 돌아가기</Link>
-  </main>
+  </section>
 }
 
 function ListingRoutes() {
@@ -277,7 +296,7 @@ function ListingRoutes() {
     })
     return () => controller.abort()
   }, [])
-  if (failed) return <LoadError />
+  if (failed) return <main><LoadError /></main>
   if (!items) return <p role="status">매물을 불러오는 중이에요.</p>
   function onSaved(item: Listing) {
     setItems(current => [item, ...(current ?? []).filter(other => other.id !== item.id)])

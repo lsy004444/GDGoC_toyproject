@@ -26,12 +26,13 @@ export type KakaoMaps = {
     removeListener(target: object, event: 'idle', handler: () => void): void
   }
   LatLng: new (lat: number, lng: number) => object
-  Map: new (element: HTMLElement, options: { center: object; level: number }) => {
+  Map: new (element: HTMLElement, options: { center: object; level: number; draggable?: boolean; zoomable?: boolean }) => {
     relayout(): void
     getBounds(): { getSouthWest(): Point; getNorthEast(): Point }
     getCenter(): object
     setCenter(center: object): void
   }
+  Marker: new (options: { position: object; map: object; title: string }) => { setMap(map: object | null): void }
   CustomOverlay: new (options: {
     position: object; content: HTMLElement; clickable: boolean; yAnchor: number
   }) => PriceOverlay
