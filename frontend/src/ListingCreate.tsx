@@ -1,3 +1,4 @@
+import ListingMiniMap from './ListingMiniMap'
 import { CampusPicker } from './Shared'
 import AddressSearch, { type Address } from './AddressSearch'
 import { useEffect, useRef, useState } from 'react'
@@ -361,16 +362,11 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         </div>
         <small>동·호수는 입력하지 않아요.<br />상세 주소는 공개되지 않아요.</small>
       </div>
-      {editingRemote ? <div>기준 캠퍼스 · {campus.name}</div> : <div>기준 캠퍼스
-        <CampusPicker value={campus.id} select={setCampus} />
-        <div className="sample-map">
-          {campus.id === 'sujeong' && <div className="sample-lines">
-            <img src="/figma/create-map-line.svg" alt="" /><img src="/figma/create-map-path.svg" alt="" />
-          </div>}
-          <b><img src="/figma/pin.svg" alt="" /> 매물 위치</b>
-          <b><img src="/figma/pin.svg" alt="" /> {campus.name} 정문</b>
-        </div>
-      </div>}
+      <div>기준 캠퍼스{editingRemote ? ' · ' + campus.name : <CampusPicker value={campus.id} select={setCampus} />}
+        {/* 지도 좌표는 등록·수정 요청에 쓰는 주소 선택 값과 같다. */}
+        <ListingMiniMap campus={campus} position={location ?? item} />
+      </div>
+
       <div>태그
         <div className="choices">{[...new Set([...tagOptions, ...tags])].map(tag =>
           <button type="button" key={tag} aria-pressed={tags.includes(tag)} onClick={() => {

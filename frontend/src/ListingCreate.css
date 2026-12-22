@@ -20,7 +20,7 @@
 .draft-box { background: #fafafa; border: 1px solid #a3a3a3; border-radius: 12px; padding: 16px }
 .draft-box h2 { font-size: 16px }
 .draft-box p { min-height: 38px; font-size: 13px; color: #525252; margin: 10px 0 }
-.draft-box [role=alert], .sample-map + small, .sample-map span { color: #bd3227 }
+.draft-box [role=alert] { color: #bd3227 }
 .create-page .draft-box textarea { min-height: 96px; background: white }
 .create-page .draft-box button { margin-top: 16px; width: 100%; background: #7455a0; height: 44px; color: white; border-radius: 8px }
 .draft-box button:disabled { opacity: .76 }
@@ -46,13 +46,9 @@
 .photo-strip input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer }
 .photo-strip button { font-size: 20px; color: white; background: #333 }
 .photo-strip button img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; opacity: .7 }
-.sample-map { position: relative; margin-top: 8px; overflow: hidden; border: 1px solid #ddd; border-radius: 8px; background: #f3eef9; height: 158px }
-.sample-lines { position: absolute; inset: 0; background: url('/figma/create-map.png') center/cover }
-.sample-lines img { position: absolute; top: 0; left: 50%; transform: translateX(-50%) }
-.sample-map span, .sample-map b { position: absolute; background: #fffc; border-radius: 5px; padding: 4px; font-size: 12px }
-.sample-map span { top: 6px; left: 6px }
-.sample-map b { left: 8%; top: 36% }
-.sample-map b:last-child { right: 6%; left: auto; top: 60% }
+.listing-mini-map { position: relative; isolation: isolate; margin-top: 8px; overflow: hidden; border: 1px solid #ddd; border-radius: 8px; background: #f3eef9; height: 158px }
+.listing-mini-map > div { height: 100% }
+.listing-mini-map > small { position: absolute; inset: 0; display: grid; place-items: center; text-align: center }
 .create-page details { margin-top: 12px; color: #7455a0 }
 .address-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 8px }
 .address-row button { white-space: nowrap; min-height: 44px; color: #67468f; font-weight: 600; padding: 0 12px; border-radius: 8px; background: #f3eef9 }
