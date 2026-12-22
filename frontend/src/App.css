@@ -215,3 +215,14 @@ footer { border-top: 1px solid #eee; margin-top: 20px; padding: 16px 0 }
   text-align: center;
 }
 .detail-loading progress { width: 96px; accent-color: #7455a0 }
+
+.reviews-loading {
+  min-height: 220px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  color: #525252;
+  font-size: 13px;
+}
+.reviews-loading progress { width: 96px; accent-color: #7455a0 }

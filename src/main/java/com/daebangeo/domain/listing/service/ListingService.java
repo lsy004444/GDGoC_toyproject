@@ -141,7 +141,7 @@ public class ListingService {
                 l.getImages().stream().map(ListingImage::getUrl).toList(),
                 List.copyOf(l.getTags()), l.getDescription(),
                 GeoUtils.round3(l.getLat()), GeoUtils.round3(l.getLng()),
-                l.getCampus(), l.getWalkMinutes(), l.getContactLink(),
+                l.getCampus(), l.getWalkMinutes(), userId != null ? l.getContactLink() : null,   // 연락 링크는 로그인한 학생에게만
                 l.getAiStatus(), l.getAiReasons(),
                 reviewRepository.countByListingId(listingId),
                 new Writer(l.getUser().getId(), l.getUser().getNickname(), true),

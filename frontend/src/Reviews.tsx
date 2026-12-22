@@ -47,7 +47,10 @@ export default function Reviews({ onCount, id, own, account, setAccount }: Props
   if (remoteListings && !list) return <section className="reviews">
     {notice && <p role="status">{notice}</p>}
     {loadError ? <><p role="alert">{loadError}</p><button onClick={reload}>다시 시도</button></>
-      : <p role="status">후기를 불러오는 중이에요.</p>}
+        : <div className="reviews-loading" role="status">
+          <progress aria-label="후기 로딩" />
+          실거주 후기를 불러오는 중이에요.
+        </div>}
   </section>
 
   const group = list ? undefined : reviews[id]
