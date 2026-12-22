@@ -1,6 +1,7 @@
 package com.daebangeo.domain.user.service;
 
 import com.daebangeo.domain.listing.dto.ListingDto.MyListing;
+import com.daebangeo.domain.listing.repository.ListingLikeRepository;
 import com.daebangeo.domain.listing.repository.ListingRepository;
 import com.daebangeo.domain.review.dto.ReviewDto.MyReview;
 import com.daebangeo.domain.review.repository.ReviewRepository;
@@ -24,6 +25,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final ListingRepository listingRepository;
     private final ReviewRepository reviewRepository;
+    private final ListingLikeRepository listingLikeRepository;
 
     // 12. 내 정보
     public MeResponse getMe(Long userId) {
@@ -41,7 +43,11 @@ public class UserService {
                         r.getComment(), r.getCreatedAt()))
                 .toList();
 
+        List<MyListing> liked = listingLikeRepository.findByUserIdOrderByIdDesc(userId).stream()
+                .map(like -> MyListing.from(like.getListing()))
+                .toList();
+
         return new MeResponse(user.getId(), user.getEmail(), user.getNickname(), user.getCampus(),
-                user.getPoint(), criteria, myListings, myReviews);
+                user.getPoint(), criteria, myListings, myReviews, liked);
     }
 }

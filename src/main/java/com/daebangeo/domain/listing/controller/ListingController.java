@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import com.daebangeo.domain.listing.dto.ListingDto.LikeResponse;
 
 import java.util.List;
 
@@ -66,5 +67,19 @@ public class ListingController {
                                     @PathVariable Long listingId) {
         listingService.delete(userId, listingId);
         return ApiResponse.ok(null);
+    }
+
+    // 찜하기 (로그인 필요)
+    @PostMapping("/{listingId}/like")
+    public ApiResponse<LikeResponse> like(@AuthenticationPrincipal Long userId,
+                                          @PathVariable Long listingId) {
+        return ApiResponse.ok(listingService.like(userId, listingId));
+    }
+
+    // 찜 취소 (로그인 필요)
+    @DeleteMapping("/{listingId}/like")
+    public ApiResponse<LikeResponse> unlike(@AuthenticationPrincipal Long userId,
+                                            @PathVariable Long listingId) {
+        return ApiResponse.ok(listingService.unlike(userId, listingId));
     }
 }

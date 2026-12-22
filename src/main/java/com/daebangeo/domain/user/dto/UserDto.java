@@ -10,5 +10,5 @@ public class UserDto {
 
     public record MeResponse(Long userId, String email, String nickname, Campus campus, int point,
                              List<String> criteria, List<MyListing> myListings,
-                             List<MyReview> myReviews) {}
+                             List<MyReview> myReviews, List<MyListing> likedListings) {}
 }
