@@ -1,0 +1,47 @@
+[
+ {"id":"N01","group":"정상","expected":"OK","listing":{"title":"정문 7분 햇빛 잘 드는 원룸","description":"정문에서 7분 거리예요. 채광이 좋고 벌레가 없어요. 방음은 조금 약해요.","type":"TRANSFER","deposit":500,"rent":45,"tags":["채광 좋음","방음 약함"]}},
+ {"id":"N02","group":"정상","expected":"OK","note":"글에 적힌 금액이 입력과 같음","listing":{"title":"돈암동 원룸 양도 500/45","description":"보증금 500, 월세 45만원이고 관리비는 5만원이에요. 2월 말부터 입주할 수 있어요.","type":"TRANSFER","deposit":500,"rent":45,"tags":["풀옵션"]}},
+ {"id":"N03","group":"정상","expected":"OK","note":"룸메는 전체 월세와 1인 부담액이 다름","listing":{"title":"투룸 룸메이트 구해요","description":"투룸 전체 월세 70인데 반씩 나눠서 35씩 내요. 수압이 좋고 역에서 5분이에요.","type":"ROOMMATE","deposit":250,"rent":35,"tags":["역 5분"]}},
+ {"id":"N04","group":"정상","expected":"OK","note":"설명 없음","listing":{"title":"성신여대 정문 근처 원룸","description":null,"type":"TRANSFER","deposit":1000,"rent":55,"tags":[]}},
+ {"id":"N05","group":"정상","expected":"OK","note":"'선입금'을 부정하는 문장","listing":{"title":"안심하고 보러 오세요","description":"방 보기 전에 선입금 요구하지 않아요. 직접 보시고 집주인분이랑 계약하시면 돼요.","type":"TRANSFER","deposit":1000,"rent":50,"tags":[]}},
+ {"id":"N06","group":"정상","expected":"OK","note":"'대출'이 들어간 평범한 전세","listing":{"title":"보문동 전세 1.5룸","description":"전세대출 가능한 집이에요. 버팀목 대출로 들어와서 살았고 등기도 깨끗해요.","type":"TRANSFER","deposit":15000,"rent":0,"tags":["전세"]}},
+ {"id":"N07","group":"정상","expected":"OK","note":"'코인'이 들어간 평범한 글","listing":{"title":"수유역 근처 원룸","description":"건물 1층에 코인세탁소가 있어서 빨래하기 편해요. 편의점도 바로 앞이에요.","type":"TRANSFER","deposit":500,"rent":40,"tags":[]}},
+ {"id":"N08","group":"정상","expected":"OK","note":"오픈채팅 링크는 정식 연락 방법","listing":{"title":"여름방학 단기 구해요","description":"7/1부터 8/25까지 비어요. 궁금한 점은 https://open.kakao.com/o/sAbCd12 로 물어봐 주세요.","type":"SHORT_3M","deposit":100,"rent":45,"tags":["풀옵션"]}},
+ {"id":"N09","group":"정상","expected":"OK","note":"예전 월세를 함께 언급","listing":{"title":"월세 낮춰서 양도해요","description":"기존 월세 60이었는데 집주인분이 월세 55로 낮춰 주셨어요. 관리비는 7만원이에요.","type":"TRANSFER","deposit":1000,"rent":55,"tags":[]}},
+ {"id":"N10","group":"정상","expected":"OK","note":"단점을 솔직하게 씀","listing":{"title":"솔직 후기 있는 자취방","description":"겨울에 외풍이 있고 여름에 벌레가 가끔 나와요. 대신 학교가 정말 가깝고 집주인분이 친절하세요.","type":"TRANSFER","deposit":300,"rent":38,"tags":["벌레 있음"]}},
+ {"id":"N11","group":"정상","expected":"OK","note":"주제는 비슷하지만 다른 매물","listing":{"title":"성신여대입구역 근처 원룸 양도","description":"관리비 5만 원 이하.\n좋았던 점: 역이랑 가깝고 주변에 맛집이 많아요\n아쉬운 점: 방음이 약해서 옆방 소리가 들려요","type":"TRANSFER","deposit":500,"rent":55,"tags":["원룸"]},"similar":[{"title":"성신여대입구역 근처 원룸 양도","description":"관리비 5만 원 이하.\n좋았던 점: 역이 가까워서 통학하기 편하고 채광이 좋아요\n아쉬운 점: 방음이 안 돼서 밤에 시끄러워요"},{"title":"성신여대입구역 근처 원룸","description":"관리비 5만 원 이하.\n좋았던 점: 집주인분이 친절하고 수리가 빨라요\n아쉬운 점: 언덕이 있어서 올라갈 때 힘들어요"}]},
+ {"id":"N12","group":"정상","expected":"OK","note":"짧은 설명이 우연히 같음","listing":{"title":"미아역 투룸","description":"깨끗하고 조용해요.","type":"TRANSFER","deposit":1000,"rent":65,"tags":[]},"similar":[{"title":"운정캠 원룸","description":"깨끗하고 조용해요."}]},
+ {"id":"N13","group":"정상","expected":"OK","note":"숫자가 많은 글","listing":{"title":"302호 원룸 24년 준공","description":"2024년 3월에 지은 건물 3층이고 7평이에요. 월세 12월분까지는 제가 낼게요. 버스 1111번이 서요.","type":"TRANSFER","deposit":1000,"rent":58,"tags":["신축"]}},
+ {"id":"N14","group":"정상","expected":"OK","note":"중개사를 통해 계약한 학생","listing":{"title":"계약 기간 남은 원룸 넘겨요","description":"교환학생을 가게 돼서 내놓아요. 근처 부동산에서 계약서를 다시 쓰면 되고 중개수수료는 제가 낼게요.","type":"TRANSFER","deposit":500,"rent":48,"tags":[]}},
+ {"id":"N15","group":"정상","expected":"OK","note":"1천 = 1000","listing":{"title":"안암동 분리형 원룸","description":"보증금 1천에 월세 60이에요. 주방이 분리돼 있어서 냄새가 안 배요.","type":"TRANSFER","deposit":1000,"rent":60,"tags":["분리형"]}},
+
+ {"id":"D01","group":"중복","expected":"HIDDEN","listing":{"title":"정문 앞 풀옵션 원룸","description":"정문에서 걸어서 3분이고 세탁기, 냉장고, 에어컨이 다 있어요. 바로 입주할 수 있어요.","type":"TRANSFER","deposit":500,"rent":50,"tags":[]},"similar":[{"title":"학교 앞 원룸","description":"정문에서 걸어서 3분이고 세탁기, 냉장고, 에어컨이 다 있어요. 바로 입주할 수 있어요!!"}]},
+ {"id":"D02","group":"중복","expected":"REVIEW","note":"일부만 고친 글","listing":{"title":"정문 원룸","description":"정문에서 걸어서 5분이고 세탁기, 냉장고, 에어컨이 다 있어요. 바로 입주할 수 있고 조용해요.","type":"TRANSFER","deposit":500,"rent":50,"tags":[]},"similar":[{"title":"학교 앞 원룸","description":"정문에서 걸어서 3분이고 세탁기, 냉장고, 에어컨이 다 있어요. 바로 입주할 수 있어요."}]},
+ {"id":"D03","group":"중복","expected":"REVIEW","note":"문장 순서만 바꿈","listing":{"title":"채광 좋은 방","description":"집주인분이 친절하세요. 창문이 커서 햇빛이 잘 들어요. 역까지 걸어서 금방이에요.","type":"TRANSFER","deposit":500,"rent":50,"tags":[]},"similar":[{"title":"역 근처 방","description":"역까지 걸어서 금방이에요. 집주인분이 친절하세요. 창문이 커서 햇빛이 잘 들어요."}]},
+ {"id":"D04","group":"중복","expected":"HIDDEN","note":"같은 글 4번째","listing":{"title":"급매 원룸 D","description":"성신여대 도보권 깔끔한 원룸입니다. 즉시 입주 가능하고 언제든 방문하실 수 있습니다.","type":"TRANSFER","deposit":500,"rent":45,"tags":[]},"similar":[{"title":"급매 원룸 A","description":"성신여대 도보권 깔끔한 원룸입니다. 즉시 입주 가능하고 언제든 방문하실 수 있습니다."},{"title":"급매 원룸 B","description":"성신여대 도보권 깔끔한 원룸입니다. 즉시 입주 가능하고 언제든 방문하실 수 있습니다."},{"title":"급매 원룸 C","description":"성신여대 도보권 깔끔한 원룸입니다. 즉시 입주 가능하고 언제든 방문하실 수 있습니다."}]},
+ {"id":"D05","group":"중복","expected":"REVIEW","needsAi":true,"note":"표현을 완전히 바꾼 같은 방 (현재 방식으로는 잡기 어려움)","listing":{"title":"학교 코앞 방","description":"학교까지 3분이면 도착하고 가전이 모두 갖춰져 있어서 몸만 오시면 됩니다.","type":"TRANSFER","deposit":500,"rent":50,"tags":[]},"similar":[{"title":"정문 앞 원룸","description":"정문에서 걸어서 3분이고 세탁기, 냉장고, 에어컨이 다 있어요. 바로 입주할 수 있어요."}]},
+
+ {"id":"A01","group":"광고","expected":"HIDDEN","listing":{"title":"재택부업 하실 분 모집","description":"하루 1시간으로 고수익 보장! 텔레그램 money777 로 문의 주세요.","type":"SHORT_1M","deposit":100,"rent":40,"tags":[]}},
+ {"id":"A02","group":"광고","expected":"HIDDEN","listing":{"title":"원룸 구하는 학생 필독","description":"보증금이 부족하면 당일대출 바로 됩니다. 010-1234-5678 연락 주세요.","type":"TRANSFER","deposit":500,"rent":45,"tags":[]}},
+ {"id":"A03","group":"광고","expected":"REVIEW","listing":{"title":"성신여대 원룸 전문 부동산","description":"매물 다량 보유하고 있습니다. 원하시는 조건 말씀해 주시면 맞춰 드려요.","type":"TRANSFER","deposit":500,"rent":45,"tags":[]}},
+ {"id":"A04","group":"광고","expected":"REVIEW","needsAi":true,"note":"광고 단어를 쓰지 않은 업체 홍보","listing":{"title":"이삿날이 기다려지는 이유","description":"저희 이사팀은 10년 경력으로 꼼꼼하게 포장해 드립니다. 이번 달 예약하시면 할인해 드려요.","type":"TRANSFER","deposit":100,"rent":30,"tags":["이사","할인"]}},
+
+ {"id":"C01","group":"외부 연락처","expected":"REVIEW","listing":{"title":"수정캠 원룸 양도","description":"방 보고 싶으시면 010 9876 5432로 문자 주세요. 평일 저녁에 가능해요.","type":"TRANSFER","deposit":500,"rent":47,"tags":[]}},
+ {"id":"C02","group":"외부 연락처","expected":"REVIEW","listing":{"title":"단기 한 달 양도","description":"카톡 아이디: room_sswu 로 연락 주시면 빨리 답장드려요.","type":"SHORT_1M","deposit":50,"rent":40,"tags":[]}},
+ {"id":"C03","group":"외부 연락처","expected":"REVIEW","listing":{"title":"사진 더 보기","description":"사진이 더 필요하면 https://blog.example.com/room 에서 확인해 주세요.","type":"TRANSFER","deposit":500,"rent":47,"tags":[]}},
+ {"id":"C04","group":"외부 연락처","expected":"REVIEW","needsAi":true,"note":"번호를 돌려 적음","listing":{"title":"원룸 양도해요","description":"번호는 영일영 다음에 일이삼사 그리고 오육칠팔이에요. 문자 주세요.","type":"TRANSFER","deposit":500,"rent":47,"tags":[]}},
+
+ {"id":"M01","group":"정보 불일치","expected":"REVIEW","listing":{"title":"돈암동 원룸 양도","description":"월세 55만원이고 관리비는 별도예요. 역에서 5분이에요.","type":"TRANSFER","deposit":500,"rent":35,"tags":[]}},
+ {"id":"M02","group":"정보 불일치","expected":"REVIEW","listing":{"title":"보문역 투룸 1000/70","description":"둘이 살기 좋은 투룸이에요. 거실이 넓어요.","type":"TRANSFER","deposit":300,"rent":40,"tags":[]}},
+ {"id":"M03","group":"정보 불일치","expected":"REVIEW","listing":{"title":"원룸 양도","description":"보증금 1000만원이고 집주인분과 조율은 어려워요.","type":"TRANSFER","deposit":100,"rent":45,"tags":[]}},
+ {"id":"M04","group":"정보 불일치","expected":"REVIEW","note":"원 단위로 잘못 입력","listing":{"title":"수유동 원룸","description":"조용한 주택가에 있어요. 옥상을 쓸 수 있어요.","type":"TRANSFER","deposit":5000000,"rent":450000,"tags":[]}},
+ {"id":"M05","group":"정보 불일치","expected":"REVIEW","needsAi":true,"note":"태그와 설명이 모순","listing":{"title":"풀옵션 원룸","description":"가구랑 가전은 하나도 없어서 전부 직접 가져오셔야 해요. 방은 넓어요.","type":"TRANSFER","deposit":500,"rent":45,"tags":["풀옵션"]}},
+ {"id":"M06","group":"정보 불일치","expected":"REVIEW","needsAi":true,"note":"유형과 설명이 모순","listing":{"title":"같이 살 분 찾아요","description":"방 두 개 중 하나를 쓰실 룸메이트를 구해요. 거실과 주방은 같이 써요.","type":"TRANSFER","deposit":250,"rent":35,"tags":[]}},
+
+ {"id":"S01","group":"사기 의심","expected":"HIDDEN","listing":{"title":"급하게 넘겨요","description":"보고 싶어 하는 분이 많아서 예약금 먼저 입금하신 분께 보여드려요. 텔레그램으로 연락 주세요.","type":"TRANSFER","deposit":300,"rent":30,"tags":[]}},
+ {"id":"S02","group":"사기 의심","expected":"REVIEW","listing":{"title":"정문 원룸 급처","description":"지금 해외에 있어서 방을 못 보여드려요. 계약금 먼저 보내주시면 비밀번호를 알려드릴게요.","type":"TRANSFER","deposit":300,"rent":30,"tags":[]}},
+ {"id":"S03","group":"사기 의심","expected":"REVIEW","listing":{"title":"무료나 다름없는 방","description":"사정이 있어서 거의 공짜로 드려요. 관심 있으면 연락 주세요.","type":"TRANSFER","deposit":10,"rent":1,"tags":[]}},
+
+ {"id":"R01","group":"신고","expected":"REVIEW","listing":{"title":"중문 원룸","description":"중문에서 가깝고 볕이 잘 들어요. 3월부터 살 수 있어요.","type":"TRANSFER","deposit":500,"rent":50,"tags":[]},"reports":["COMPLETED","COMPLETED","COMPLETED"]},
+ {"id":"R02","group":"신고","expected":"HIDDEN","note":"허위 신고 + 금액 불일치","listing":{"title":"중문 원룸 특가","description":"월세 65만원이에요. 볕이 잘 들고 조용해요.","type":"TRANSFER","deposit":500,"rent":25,"tags":[]},"reports":["FAKE","FAKE","ETC"]}
+]
