@@ -6,6 +6,7 @@ import com.daebangeo.domain.listing.entity.ListingStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import com.daebangeo.domain.user.entity.Campus;
 
 import java.util.List;
 
@@ -20,4 +21,6 @@ public interface ListingRepository extends JpaRepository<Listing, Long> {
                                @Param("hidden") AiStatus hidden);
 
     List<Listing> findByUserIdOrderByIdDesc(Long userId);
+
+    List<Listing> findTop20ByCampusAndIdNotOrderByIdDesc(Campus campus, Long id);
 }

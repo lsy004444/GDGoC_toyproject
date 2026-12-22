@@ -142,6 +142,12 @@ export default function Reviews({ onCount, id, own, account, setAccount }: Props
           {score.toFixed(1)}
         </div>)}
       </div>
+      {list?.aiSummary && unlocked && list.aiSummary.byCriteria.length > 0 && <div className="review-summary">
+        <h3>✧ AI 후기 요약</h3>
+        {list.aiSummary.byCriteria.map((row, i) => (!selected.length || selected.includes(i)) &&
+            <p key={row.criterion}><b>{criteria[i]}</b> {row.status === 'GOOD' ? '✓' : row.status === 'CAUTION' ? '⚠' : '·'} {row.summary}</p>)}
+        {list.aiSummary.etc && <p><b>그 외</b> · {list.aiSummary.etc}</p>}
+      </div>}
       {list && unlocked && list.reviews.map(row =>
         <div key={row.reviewId} className="review-card">
           <b>{row.isMine ? '내 후기' : row.nickname}</b>

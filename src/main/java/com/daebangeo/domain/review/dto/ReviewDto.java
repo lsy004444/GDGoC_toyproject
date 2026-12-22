@@ -37,7 +37,7 @@ public class ReviewDto {
                              LocalDateTime createdAt) {}
 
     public record ListResponse(long reviewCount, Map<String, Double> averages, boolean locked,
-                               int unlockCost, String teaser, List<ReviewItem> reviews) {}
+                               int unlockCost, String teaser, List<ReviewItem> reviews, AiSummary aiSummary) {}
 
     // 11. 열람
     public record UnlockResponse(int usedPoint, int point) {}
@@ -45,4 +45,8 @@ public class ReviewDto {
     // 12. 마이페이지용
     public record MyReview(Long reviewId, Long listingId, String listingTitle, String comment,
                            LocalDateTime createdAt) {}
+
+    public record CriterionSummary(String criterion, String status, String summary) {}
+
+    public record AiSummary(List<CriterionSummary> byCriteria, String etc) {}
 }

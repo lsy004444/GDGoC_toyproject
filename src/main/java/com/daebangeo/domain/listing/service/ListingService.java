@@ -14,6 +14,8 @@ import com.daebangeo.global.util.GeoUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.daebangeo.domain.ai.service.AiService;
+import com.daebangeo.domain.listing.entity.AiStatus;
 
 import java.util.Comparator;
 import java.util.List;
@@ -29,6 +31,7 @@ public class ListingService {
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final ReviewUnlockRepository reviewUnlockRepository;
+    private final AiService aiService;
 
     // 7. 등록
     @Transactional
@@ -52,7 +55,16 @@ public class ListingService {
         listing.replaceImages(req.images());
         listingRepository.save(listing);
 
-        // TODO(3주차): AI 필터링 비동기 호출
+        // AI 필터링: 결과가 오면 저장, 실패하면 OK 그대로
+        var similar = listingRepository.findTop20ByCampusAndIdNotOrderByIdDesc(req.campus(), listing.getId());
+        var result = aiService.checkListing(listing, similar);
+        if (result != null && result.verdict() != null) {
+            String reasons = result.reasons() == null ? "" : result.reasons().stream()
+                    .map(r -> r.code() + ": " + r.message())
+                    .collect(java.util.stream.Collectors.joining("\n"));
+            listing.applyAiResult(AiStatus.valueOf(result.verdict()), reasons);
+        }
+
         return new SaveResponse(listing.getId(), walk);
     }
 

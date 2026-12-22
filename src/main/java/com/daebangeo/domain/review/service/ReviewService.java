@@ -17,6 +17,11 @@ import com.daebangeo.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.daebangeo.domain.ai.service.AiService;
+import com.daebangeo.domain.review.dto.ReviewDto.AiSummary;
+import com.daebangeo.domain.review.dto.ReviewDto.CriterionSummary;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,6 +41,7 @@ public class ReviewService {
     private final ListingRepository listingRepository;
     private final UserRepository userRepository;
     private final PointHistoryRepository pointHistoryRepository;
+    private final AiService aiService;
 
     // 9. 후기 작성 (+200P)
     @Transactional
@@ -56,11 +62,12 @@ public class ReviewService {
 
         user.addPoint(REVIEW_POINT);
         pointHistoryRepository.save(new PointHistory(user, REVIEW_POINT, PointReason.REVIEW));
-        // TODO(3주차): AI 후기 요약 비동기 호출
+        refreshSummary(listing);
         return new CreateResponse(review.getId(), REVIEW_POINT, user.getPoint());
     }
 
     // 10. 후기 목록 + 평균 별점
+    @Transactional
     public ListResponse getList(Long userId, Long listingId) {
         Listing listing = getListing(listingId);
         List<Review> reviews = reviewRepository.findByListingIdOrderByIdDesc(listingId);
@@ -81,7 +88,11 @@ public class ReviewService {
                 .toList();
 
         // teaser는 AI 후기 요약 연동 후 채움 (3주차)
-        return new ListResponse(reviews.size(), averages, locked, locked ? UNLOCK_COST : 0, null, items);
+        // 후기는 있는데 요약이 없으면 (시드 데이터) 지금 만들기
+        if (!reviews.isEmpty() && listing.getReviewTeaser() == null) refreshSummary(listing);
+
+        return new ListResponse(reviews.size(), averages, locked, locked ? UNLOCK_COST : 0,
+                listing.getReviewTeaser(), items, locked ? null : toAiSummary(listing));
     }
 
     // 11. 포인트로 열람 (-50P, 매물 단위, 1회)
@@ -120,5 +131,31 @@ public class ReviewService {
     private Listing getListing(Long listingId) {
         return listingRepository.findById(listingId)
                 .orElseThrow(() -> new CustomException(ErrorCode.NOT_FOUND));
+    }
+
+    private void refreshSummary(Listing listing) {
+        List<Review> all = reviewRepository.findByListingIdOrderByIdDesc(listing.getId());
+        var res = aiService.summarizeReviews(listing.getId(), all);
+        if (res == null || res.byCriteria() == null) return;
+        String lines = res.byCriteria().stream()
+                .map(c -> c.criterion() + "|" + c.status() + "|" + clean(c.summary(), 200))
+                .collect(Collectors.joining("\n"));
+        listing.applyReviewSummary(lines, clean(res.etc(), 480), clean(res.teaser(), 190));
+    }
+
+    private AiSummary toAiSummary(Listing listing) {
+        if (listing.getReviewSummary() == null) return null;
+        List<CriterionSummary> items = Arrays.stream(listing.getReviewSummary().split("\n"))
+                .map(line -> line.split("\\|", 3))
+                .filter(p -> p.length == 3)
+                .map(p -> new CriterionSummary(p[0], p[1], p[2]))
+                .toList();
+        return new AiSummary(items, listing.getReviewEtc());
+    }
+
+    private String clean(String s, int max) {
+        if (s == null) return "";
+        String v = s.replace("|", "/").replace("\n", " ").trim();
+        return v.length() > max ? v.substring(0, max) : v;
     }
 }

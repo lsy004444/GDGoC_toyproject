@@ -64,6 +64,10 @@ def ask_json(prompt: str, temperature: float = 0.2) -> dict:
         except Exception as e:  # 네트워크 오류, 시간 초과, 할당량 초과, 잘못된 키·모델, JSON 파싱 실패 등
             raise GeminiError(f"{type(e).__name__}: {e}") from e
 
+    # [ {...} ]처럼 배열로 한 번 감싸서 온 경우는 꺼내서 씀
+    if isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict):
+        data = data[0]
+
     if not isinstance(data, dict):
         raise GeminiError("Gemini 답이 JSON 객체가 아니에요.")
     return data
