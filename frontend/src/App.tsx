@@ -2,7 +2,6 @@ import { readSession, remoteAuth } from './api/session'
 import { DialogHeading } from './Shared'
 import ListingMenu from './ListingMenu'
 import FilterSheet from './FilterSheet'
-import { deleteListing, fetchDetail, fetchListings, localListings, remoteListings } from './api/listings'
 import { ownerId } from './mocks/listingStore'
 import { refreshAccount, useAccount } from './accountStore'
 import MyPage from './MyPage'
@@ -19,6 +18,7 @@ import { campuses, type Campus, type Listing } from './mocks/listings'
 import './App.css'
 import { setLiked } from './api/likes'
 import ListingMiniMap from './ListingMiniMap'
+import { changeListingStatus, deleteListing, fetchDetail, fetchListings, localListings, remoteListings } from './api/listings'
 
 function Icon({ name }: { name: string }) {
   return <img src={`/figma/${name}.svg`} alt="" />
@@ -237,7 +237,11 @@ function ListingDetail({ items }: { items: Listing[] }) {
                      onDelete={remoteListings && item.isMine ? async () => {
                        await deleteListing(item.id)
                        navigate(campusPath(item.campusId), { replace: true })
-                     } : undefined} />
+                     } : undefined}
+                     onToggleStatus={remoteListings && item.isMine ? async () => {
+                       await changeListingStatus(item.id, item.status === 'COMPLETED' ? 'ACTIVE' : 'COMPLETED')
+                       window.location.reload()
+                     } : undefined}/>
       </>}>
         <DetailGallery key={item.id} item={item} />
         <div className="tabs">

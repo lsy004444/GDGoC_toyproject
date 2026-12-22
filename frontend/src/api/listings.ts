@@ -17,6 +17,12 @@ export async function deleteListing(id: string) {
   if (result.data?.success !== true) throw new Error('매물 삭제에 실패했어요.')
 }
 
+export async function changeListingStatus(id: string, status: ListingStatus) {
+  const result = await api.patch<{ success: boolean }>(
+      listingsPath + '/' + id + '/status', { status }, { requiresAuth: true })
+  if (result.data?.success !== true) throw new Error('거래 상태를 바꾸지 못했어요.')
+}
+
 type CreateListing = {
   title: string; type: ListingType; deposit: number; rent: number
   moveInDate: string | null; moveInImmediately: boolean
