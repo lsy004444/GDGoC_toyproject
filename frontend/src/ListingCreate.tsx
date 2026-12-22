@@ -1,4 +1,5 @@
 import { CampusPicker } from './Shared'
+import AddressSearch, { type Address } from './AddressSearch'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { types } from './filters'
@@ -67,9 +68,11 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
   const [saving, setSaving] = useState(false)
   const submitting = useRef(false)
   const [saveError, setSaveError] = useState('')
-  const [attempted, setAttempted] = useState(false)
+  const validation = useRef<HTMLDialogElement>(null)
   const errorsRef = useRef<HTMLDivElement>(null)
-  const [address, setAddress] = useState(data?.address ?? '')
+  const [searching, setSearching] = useState(false)
+  const [location, setLocation] = useState<Address | null>(!editingRemote && item && data?.address
+    ? { address: data.address, lat: item.lat, lng: item.lng } : null)
   const [endDate, setEndDate] = useState(data?.endDate ?? '')
   const [link, setLink] = useState(item?.openChatUrl ?? '')
 
@@ -179,7 +182,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
 
   function field(key: keyof DraftFields, label: string, placeholder = '') {
     const input = {
-      value: fields[key], placeholder, 'aria-label': label,
+      name: key, value: fields[key], placeholder, 'aria-label': label,
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const value = event.target.value
         edited.current.add(key)
@@ -202,31 +205,44 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
     (!remoteListings || +value <= 2147483647)
   const moveIn = fields.moveIn.trim()
   const incompleteDate = remoteListings && !immediate && !validDate(moveIn)
-  const errors = [
-    (photos.length < 3 || photos.length > 10) && '사진을 3~10장 추가해주세요.',
-    pending.length > 0 && '남은 사진을 업로드해주세요.',
-    !fields.title.trim() && '제목을 입력해주세요.',
-    remoteListings && fields.title.trim().length > 50 && '제목은 50자까지 입력해주세요.',
-    remoteListings && tags.length > 10 && '태그는 10개까지 선택해주세요.',
-    !validAmount(fields.deposit) && '보증금을 0 이상의 정수로 입력해주세요.',
-    (!validAmount(fields.rent) || (!remoteListings && +fields.rent === 0)) &&
-      (remoteListings ? '월세를 0 이상의 정수로 입력해주세요.' : '월세를 1 이상의 정수로 입력해주세요.'),
-    incompleteDate && '입주 가능일을 YYYY-MM-DD 형식의 유효한 날짜로 입력하거나 즉시 입주를 선택해주세요.',
-    !remoteListings && !immediate && !moveIn && '입주 가능일을 입력하거나 즉시 입주를 선택해주세요.',
-    !remoteListings && shortTerm && !endDate && '단기 매물의 종료일을 입력해주세요.',
-    !editingRemote && !address.trim() && '주소를 입력해주세요.',
-    !remoteListings && !fields.description.trim() && '설명을 입력해주세요.',
-    !(remoteListings ? /^https:\/\/open\.kakao\.com\/\S+$/ : /^https:\/\/open\.kakao\.com\/o\/[a-zA-Z0-9_-]+\/?$/)
-      .test(link.trim()) && '오픈채팅 링크 형식이 아니에요.',
-  ].filter(Boolean)
+  const errors: { target: string; message: string }[] = []
+  function issue(target: string, message: string) {
+    errors.push({ target, message })
+  }
+
+  if (photos.length < 3 || photos.length > 10) issue('.photo-strip input, .photo-strip button', '사진을 3~10장 추가해주세요.')
+  if (pending.length) issue('.retry-images', '남은 사진을 업로드해주세요.')
+  if (!fields.title.trim()) issue('[name=title]', '제목을 입력해주세요.')
+  if (remoteListings && fields.title.trim().length > 50) issue('[name=title]', '제목은 50자까지 입력해주세요.')
+  if (!validAmount(fields.deposit)) issue('[name=deposit]', '보증금을 0 이상의 정수로 입력해주세요.')
+  if (!validAmount(fields.rent) || (!remoteListings && +fields.rent === 0)) {
+    issue('[name=rent]', remoteListings ? '월세를 0 이상의 정수로 입력해주세요.' : '월세를 1 이상의 정수로 입력해주세요.')
+  }
+  if (incompleteDate) issue('[name=moveIn]', '입주 가능일을 YYYY-MM-DD 형식의 유효한 날짜로 입력하거나 즉시 입주를 선택해주세요.')
+  if (!remoteListings && !immediate && !moveIn) issue('[name=moveIn]', '입주 가능일을 입력하거나 즉시 입주를 선택해주세요.')
+  if (!remoteListings && shortTerm && !endDate) issue('[type=date]', '단기 매물의 종료일을 입력해주세요.')
+  if (!editingRemote && !location) issue('.address-row button', '주소 검색에서 매물 주소를 선택해주세요.')
+  if (remoteListings && tags.length > 10) issue('.add-tag input', '태그는 10개까지 선택해주세요.')
+  if (!remoteListings && !fields.description.trim()) issue('[name=description]', '설명을 입력해주세요.')
+  if (!(remoteListings ? /^https:\/\/open\.kakao\.com\/\S+$/ : /^https:\/\/open\.kakao\.com\/o\/[a-zA-Z0-9_-]+\/?$/)
+      .test(link.trim())) {
+    issue('[type=url]', '오픈채팅 링크 형식이 아니에요.')
+  }
+
+  function goToError() {
+    const dialog = validation.current
+    dialog?.close()
+    const field = dialog?.closest('main')?.querySelector<HTMLElement>(errors[0].target)
+    field?.focus({ preventScroll: true })
+    field?.scrollIntoView({ block: 'center', inline: 'nearest' })
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (busy || reading || submitting.current) return
-    setAttempted(true)
     setSaveError('')
     if (errors.length) {
-      errorsRef.current?.focus()
+      validation.current?.showModal()
       return
     }
     submitting.current = true
@@ -239,16 +255,13 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
           moveInDate: immediate ? null : moveIn, moveInImmediately: immediate,
           images, tags, description: fields.description.trim(), contactLink: link.trim(),
         }
-        const id = item ? await updateListing(item, values) : await createListing({
-          ...values, address: address.trim(), campus: campusCode[campus.id], lat: campus.lat, lng: campus.lng,
+        const id = item ? await updateListing(item, values, location) : await createListing({
+          ...values, ...location!, campus: campusCode[campus.id],
         })
         navigate('/listings/' + id, { replace: true, state: { created: !item } })
         return
       }
-      if (!items || !onSaved) throw new Error('저장 설정을 확인해주세요.')
-      const sameCampus = item?.campusId === campus.id
-      const index = items.filter(row => row.userData && row.campusId === campus.id).length
-      const angle = index * 2.4
+      if (!items || !onSaved || !location) throw new Error('저장 설정을 확인해주세요.')
       const saved: Listing = {
         id: item?.id ?? crypto.randomUUID(), postedAt: item?.postedAt ?? new Date().toISOString(),
         campusId: campus.id, type, title: fields.title.trim(), description: fields.description.trim(),
@@ -257,12 +270,11 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         status: item?.status ?? 'ACTIVE', aiStatus: item?.aiStatus ?? 'OK',
         moveInImmediately: immediate,
         moveInDate: !immediate && /^\d{4}-\d{2}-\d{2}$/.test(fields.moveIn.trim()) ? fields.moveIn.trim() : null,
-        lat: sameCampus ? item.lat : campus.lat + Math.sin(angle) * 0.0008,
-        lng: sameCampus ? item.lng : campus.lng + Math.cos(angle) * 0.0016,
-        x: sameCampus ? item.x : 50 + Math.cos(angle) * 23,
-        y: sameCampus ? item.y : 50 - Math.sin(angle) * 22,
+        lat: location.lat, lng: location.lng,
+        x: Math.max(15, Math.min(85, 50 + (location.lng - campus.lng) * 14000)),
+        y: Math.max(15, Math.min(85, 50 - (location.lat - campus.lat) * 20000)),
         userData: {
-          owner: ownerId(), address: address.trim(), photos: images, memo, immediate,
+          owner: ownerId(), address: location.address, photos: images, memo, immediate,
           moveIn: fields.moveIn.trim(), endDate: shortTerm ? endDate : '',
         },
       }
@@ -339,9 +351,17 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         }} />즉시 입주</label>
         {!remoteListings && <label>종료일 (단기 매물만)<input type="date" disabled={!shortTerm} value={endDate} onChange={e => setEndDate(e.target.value)} /></label>}
       </div>
-      {editingRemote ? <div>기준 캠퍼스 · {campus.name}<small>기존 주소와 위치를 유지해요.</small></div> : <>
-      <label>주소<input placeholder="주소 직접 입력" value={address} onChange={e => setAddress(e.target.value)} /><small>동·호수는 입력하지 않아요.<br />상세 주소는 공개되지 않아요.</small></label>
-      <div>기준 캠퍼스
+
+      <div>
+        <div>주소</div>
+        <div className="address-row">
+          <div className="selected-address" title={location?.address} aria-live="polite">{location?.address ?? (editingRemote ? '변경하지 않으면 기존 주소와 위치를 유지해요.' : '주소를 검색해주세요.')}</div>
+          <button type="button" aria-haspopup="dialog" disabled={saving}
+            onClick={() => setSearching(true)}>{location || editingRemote ? '주소 재검색' : '주소 검색'}</button>
+        </div>
+        <small>동·호수는 입력하지 않아요.<br />상세 주소는 공개되지 않아요.</small>
+      </div>
+      {editingRemote ? <div>기준 캠퍼스 · {campus.name}</div> : <div>기준 캠퍼스
         <CampusPicker value={campus.id} select={setCampus} />
         <div className="sample-map">
           {campus.id === 'sujeong' && <div className="sample-lines">
@@ -350,8 +370,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
           <b><img src="/figma/pin.svg" alt="" /> 매물 위치</b>
           <b><img src="/figma/pin.svg" alt="" /> {campus.name} 정문</b>
         </div>
-      </div>
-      </>}
+      </div>}
       <div>태그
         <div className="choices">{[...new Set([...tagOptions, ...tags])].map(tag =>
           <button type="button" key={tag} aria-pressed={tags.includes(tag)} onClick={() => {
@@ -369,11 +388,18 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         <details><summary>오픈채팅 만드는 방법</summary>카카오톡에서 1:1 오픈채팅방을 만들고 공유 링크를 복사해 붙여 넣어주세요.</details>
       </div>
       <div ref={errorsRef} tabIndex={-1} className="save-errors" role="alert">
-        {attempted && errors.map(error => <div key={String(error)}>{error}</div>)}
         {saveError}
       </div>
       <div className="contact-bar"><button className="contact" disabled={busy || reading || saving || pending.length > 0}>
         {saving ? '저장 중…' : item ? '수정 완료' : '등록하기'}</button></div>
     </form>
+    <dialog className="listing-validation" ref={validation} aria-labelledby="validation-heading">
+      <h2 id="validation-heading">{item ? '수정' : '등록'} 전에 확인해 주세요</h2>
+      <ul key={errors[0]?.target} tabIndex={0}>
+        {errors.map(({ message }) => <li key={message}>{message}</li>)}
+      </ul>
+      <button type="button" className="primary" onClick={goToError}>확인</button>
+    </dialog>
+    {searching && <AddressSearch select={setLocation} close={() => setSearching(false)} />}
   </main>
 }

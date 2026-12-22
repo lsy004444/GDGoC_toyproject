@@ -1,8 +1,36 @@
 ﻿main { max-width: 390px; min-height: 100dvh; margin: auto; background: white; padding-bottom: 20px }
 header, .row, article a, .tabs, .campus, .chips { display: flex; align-items: center }
-.map-page { position: relative; --overlap: 12px; --peek: calc(84px + env(safe-area-inset-bottom)); --rest: min(498px, max(55%, 100% - 202px)); height: 100dvh; display: flex; flex-direction: column; padding: 0; overflow: hidden }
-.map-page > :not(.results) { flex: none }
-.map-caption { padding: 8px 20px 4px; line-height: 16px }
+.map-page {
+  position: relative;
+  --overlap: 12px;
+  --peek: calc(84px + env(safe-area-inset-bottom));
+  --rest: min(498px, max(55%, 100% - 202px));
+  --map-end: var(--rest);
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* 헤더와 필터의 실제 높이를 제외하고 목록 시작점까지 지도를 채운다. */
+  grid-template-rows: auto auto minmax(0, 1fr) calc(100% - var(--map-end) - var(--overlap));
+  padding: 0;
+  overflow: hidden;
+}
+.map-page:has(.create-link) {
+  --action-space: calc(52px + max(28px, env(safe-area-inset-bottom)));
+  --rest: min(498px, max(57%, 100% - 202px - var(--action-space)));
+}
+/* 낮은 창에서도 지도 마커와 목록 손잡이가 함께 보이도록 한다. */
+@media (max-height: 560px) {
+  .map-page, .map-page:has(.create-link) {
+    --rest: min(100% - var(--peek), max(296px, 100% - 190px));
+  }
+  .map-page > header { height: 44px }
+  .map-page .filters { padding-block: 4px }
+  .map-page .chips { margin-top: 4px }
+  .map-page:has(.results[data-mode="default"]) .create-link {
+    bottom: calc(100% - var(--rest) + 12px);
+  }
+  .map-page .results[data-mode="default"] .sheet-list { margin-bottom: env(safe-area-inset-bottom) }
+}
 header { padding: 0 16px; height: 56px; gap: 10px; border-bottom: 1px solid #eee }
 header h1 { flex: 1; font-size: 20px }
 header a + h1 { text-align: center; font-size: 16px }
@@ -24,13 +52,13 @@ header a, article button { padding: 10px }
 .map button { transform: translate(-50%, -50%) }
 .map button, .price-marker { position: absolute; background: white; border-radius: 7px; padding: 9px 12px; border: 1px solid #262626; font-weight: bold; box-shadow: 0 2px 4px #0002; min-height: 44px }
 .price-marker { position: static; white-space: nowrap }
-.listing-map { position: relative; height: calc(var(--rest) - 220px + var(--overlap)); overflow: hidden; isolation: isolate }
+.listing-map { position: relative; overflow: hidden; isolation: isolate }
 /* 목록과 겹치는 부분은 지도 출처 표시 아래에 둔다. */
 .kakao-map { position: relative; height: calc(100% - var(--overlap)); overflow: hidden }
 .kakao-map[aria-hidden=true] { position: absolute; width: 100%; visibility: hidden }
 .location { right: 16px; bottom: 24px }
-.map-page:has(.results[data-mode="collapsed"], .results[data-reveal-map="true"]) .listing-map {
-  height: calc(100% - 220px - var(--peek) + var(--overlap));
+.map-page:has(.results[data-mode="collapsed"], .results[data-reveal-map="true"]) {
+  --map-end: calc(100% - var(--peek));
 }
 .results {
   position: absolute;
@@ -58,7 +86,7 @@ header a, article button { padding: 10px }
 .sheet-handle::before { content: ''; display: block; margin: auto; width: 36px; height: 4px; border-radius: 4px; background: #d4d4d4 }
 .sheet-header > small:first-of-type, article button { float: right }
 .sheet-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 20px }
-.sheet-list::after { content: ''; display: block; height: max(80px, env(safe-area-inset-bottom)) }
+.results:not([data-mode="collapsed"]) .sheet-list { margin-bottom: var(--action-space, env(safe-area-inset-bottom)) }
 @media (prefers-reduced-motion: reduce) {
   .results { transition: none }
 }
@@ -82,8 +110,11 @@ dialog.listing-preview, dialog.report {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.listing-preview article {
-  padding-bottom: calc(20px + env(safe-area-inset-bottom));
+dialog.listing-preview {
+  --preview-bottom: calc(16px + env(safe-area-inset-bottom));
+  bottom: var(--preview-bottom);
+  max-height: calc(100dvh - var(--preview-bottom) - max(24px, env(safe-area-inset-top)));
+  border-radius: 20px;
 }
 article { padding: 20px }
 article h2 { line-height: 44px }
