@@ -1,4 +1,5 @@
 import { CampusPicker } from './Shared'
+import AddressSearch, { type Address } from './AddressSearch'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { types } from './filters'
@@ -69,7 +70,9 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
   const [saveError, setSaveError] = useState('')
   const [attempted, setAttempted] = useState(false)
   const errorsRef = useRef<HTMLDivElement>(null)
-  const [address, setAddress] = useState(data?.address ?? '')
+  const [searching, setSearching] = useState(false)
+  const [location, setLocation] = useState<Address | null>(!editingRemote && item && data?.address
+    ? { address: data.address, lat: item.lat, lng: item.lng } : null)
   const [endDate, setEndDate] = useState(data?.endDate ?? '')
   const [link, setLink] = useState(item?.openChatUrl ?? '')
 
@@ -214,7 +217,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
     incompleteDate && '입주 가능일을 YYYY-MM-DD 형식의 유효한 날짜로 입력하거나 즉시 입주를 선택해주세요.',
     !remoteListings && !immediate && !moveIn && '입주 가능일을 입력하거나 즉시 입주를 선택해주세요.',
     !remoteListings && shortTerm && !endDate && '단기 매물의 종료일을 입력해주세요.',
-    !editingRemote && !address.trim() && '주소를 입력해주세요.',
+    !editingRemote && !location && '주소 검색에서 매물 주소를 선택해주세요.',
     !remoteListings && !fields.description.trim() && '설명을 입력해주세요.',
     !(remoteListings ? /^https:\/\/open\.kakao\.com\/\S+$/ : /^https:\/\/open\.kakao\.com\/o\/[a-zA-Z0-9_-]+\/?$/)
       .test(link.trim()) && '오픈채팅 링크 형식이 아니에요.',
@@ -225,7 +228,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
     if (busy || reading || submitting.current) return
     setAttempted(true)
     setSaveError('')
-    if (errors.length) {
+    if (errors.length || (!editingRemote && !location)) {
       errorsRef.current?.focus()
       return
     }
@@ -239,16 +242,13 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
           moveInDate: immediate ? null : moveIn, moveInImmediately: immediate,
           images, tags, description: fields.description.trim(), contactLink: link.trim(),
         }
-        const id = item ? await updateListing(item, values) : await createListing({
-          ...values, address: address.trim(), campus: campusCode[campus.id], lat: campus.lat, lng: campus.lng,
+        const id = item ? await updateListing(item, values, location) : await createListing({
+          ...values, ...location!, campus: campusCode[campus.id],
         })
         navigate('/listings/' + id, { replace: true, state: { created: !item } })
         return
       }
-      if (!items || !onSaved) throw new Error('저장 설정을 확인해주세요.')
-      const sameCampus = item?.campusId === campus.id
-      const index = items.filter(row => row.userData && row.campusId === campus.id).length
-      const angle = index * 2.4
+      if (!items || !onSaved || !location) throw new Error('저장 설정을 확인해주세요.')
       const saved: Listing = {
         id: item?.id ?? crypto.randomUUID(), postedAt: item?.postedAt ?? new Date().toISOString(),
         campusId: campus.id, type, title: fields.title.trim(), description: fields.description.trim(),
@@ -257,12 +257,11 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         status: item?.status ?? 'ACTIVE', aiStatus: item?.aiStatus ?? 'OK',
         moveInImmediately: immediate,
         moveInDate: !immediate && /^\d{4}-\d{2}-\d{2}$/.test(fields.moveIn.trim()) ? fields.moveIn.trim() : null,
-        lat: sameCampus ? item.lat : campus.lat + Math.sin(angle) * 0.0008,
-        lng: sameCampus ? item.lng : campus.lng + Math.cos(angle) * 0.0016,
-        x: sameCampus ? item.x : 50 + Math.cos(angle) * 23,
-        y: sameCampus ? item.y : 50 - Math.sin(angle) * 22,
+        lat: location.lat, lng: location.lng,
+        x: Math.max(15, Math.min(85, 50 + (location.lng - campus.lng) * 14000)),
+        y: Math.max(15, Math.min(85, 50 - (location.lat - campus.lat) * 20000)),
         userData: {
-          owner: ownerId(), address: address.trim(), photos: images, memo, immediate,
+          owner: ownerId(), address: location.address, photos: images, memo, immediate,
           moveIn: fields.moveIn.trim(), endDate: shortTerm ? endDate : '',
         },
       }
@@ -339,9 +338,16 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         }} />즉시 입주</label>
         {!remoteListings && <label>종료일 (단기 매물만)<input type="date" disabled={!shortTerm} value={endDate} onChange={e => setEndDate(e.target.value)} /></label>}
       </div>
-      {editingRemote ? <div>기준 캠퍼스 · {campus.name}<small>기존 주소와 위치를 유지해요.</small></div> : <>
-      <label>주소<input placeholder="주소 직접 입력" value={address} onChange={e => setAddress(e.target.value)} /><small>동·호수는 입력하지 않아요.<br />상세 주소는 공개되지 않아요.</small></label>
-      <div>기준 캠퍼스
+
+      <div>
+        <div className="address-heading">주소
+          <button type="button" aria-haspopup="dialog" disabled={saving}
+            onClick={() => setSearching(true)}>{location || editingRemote ? '주소 재검색' : '주소 검색'}</button>
+        </div>
+        <div className="selected-address" aria-live="polite">{location?.address ?? (editingRemote ? '변경하지 않으면 기존 주소와 위치를 유지해요.' : '주소를 검색해주세요.')}</div>
+        <small>동·호수는 입력하지 않아요.<br />상세 주소는 공개되지 않아요.</small>
+      </div>
+      {editingRemote ? <div>기준 캠퍼스 · {campus.name}</div> : <div>기준 캠퍼스
         <CampusPicker value={campus.id} select={setCampus} />
         <div className="sample-map">
           {campus.id === 'sujeong' && <div className="sample-lines">
@@ -350,8 +356,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
           <b><img src="/figma/pin.svg" alt="" /> 매물 위치</b>
           <b><img src="/figma/pin.svg" alt="" /> {campus.name} 정문</b>
         </div>
-      </div>
-      </>}
+      </div>}
       <div>태그
         <div className="choices">{[...new Set([...tagOptions, ...tags])].map(tag =>
           <button type="button" key={tag} aria-pressed={tags.includes(tag)} onClick={() => {
@@ -375,5 +380,6 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
       <div className="contact-bar"><button className="contact" disabled={busy || reading || saving || pending.length > 0}>
         {saving ? '저장 중…' : item ? '수정 완료' : '등록하기'}</button></div>
     </form>
+    {searching && <AddressSearch select={setLocation} close={() => setSearching(false)} />}
   </main>
 }

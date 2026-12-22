@@ -54,6 +54,16 @@
 .sample-map b { left: 8%; top: 36% }
 .sample-map b:last-child { right: 6%; left: auto; top: 60% }
 .create-page details { margin-top: 12px; color: #7455a0 }
+.address-heading { display: flex; align-items: center; justify-content: space-between }
+.address-heading button { min-height: 44px; color: #67468f; font-weight: 600; padding: 0 12px; border-radius: 8px; background: #f3eef9 }
+.selected-address { margin-top: 8px; padding: 12px; border: 1px solid #d4d4d4; border-radius: 8px; overflow-wrap: anywhere }
+dialog.address-search { inset: 0; margin: auto; height: fit-content; max-height: calc(100dvh - 48px) }
+.create-page .address-search form { gap: 10px }
+.address-query { display: grid; grid-template-columns: minmax(0, 1fr) 60px; align-items: center; gap: 8px }
+.create-page .address-query input[type=search] { margin: 0; height: 44px; font-size: 16px }
+.address-query button:disabled { opacity: .55 }
+.address-result { padding: 14px 4px; border-top: 1px solid #eee; text-align: left; overflow-wrap: anywhere }
+.address-result:focus-visible, .address-result:hover { color: #67468f }
 .create-page .contact:disabled { opacity: .72 }
 @media (max-width: 360px) {
   .create-page form { padding: 16px }
