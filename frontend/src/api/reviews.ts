@@ -9,9 +9,15 @@ type ReviewItem = {
   reviewId: number; nickname: string; scores: Scores; comment: string | null
   periodStart: string | null; periodEnd: string | null; isMine: boolean; createdAt: string
 }
+
+export type AiSummary = {
+  byCriteria: { criterion: string; status: 'GOOD' | 'CAUTION' | 'NEUTRAL'; summary: string }[]
+  etc: string | null
+}
 export type ReviewList = {
   reviewCount: number; averages: Scores; locked: boolean; unlockCost: number
   teaser: string | null; reviews: ReviewItem[]
+  aiSummary?: AiSummary | null
 }
 
 export function scoreValues(scores: Scores) {

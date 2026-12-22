@@ -65,6 +65,15 @@ public class Listing {
     @Column(columnDefinition = "JSON")
     private String aiReasons;
 
+    @Column(columnDefinition = "TEXT")
+    private String reviewSummary; // "criterion|status|summary" 한 줄씩
+
+    @Column(length = 500)
+    private String reviewEtc;
+
+    @Column(length = 200)
+    private String reviewTeaser;
+
     private int reportCount;
 
     @OneToMany(mappedBy = "listing", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -113,7 +122,18 @@ public class Listing {
         }
     }
 
+    public void applyReviewSummary(String summary, String etc, String teaser) {
+        this.reviewSummary = summary;
+        this.reviewEtc = etc;
+        this.reviewTeaser = teaser;
+    }
+
     public void changeStatus(ListingStatus status) { this.status = status; }
+
+    public void applyAiResult(AiStatus aiStatus, String aiReasons) {
+        this.aiStatus = aiStatus;
+        this.aiReasons = aiReasons;
+    }
 
     public boolean isOwner(Long userId) { return this.user.getId().equals(userId); }
 
