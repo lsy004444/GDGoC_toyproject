@@ -68,7 +68,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
   const [saving, setSaving] = useState(false)
   const submitting = useRef(false)
   const [saveError, setSaveError] = useState('')
-  const [attempted, setAttempted] = useState(false)
+  const validation = useRef<HTMLDialogElement>(null)
   const errorsRef = useRef<HTMLDivElement>(null)
   const [searching, setSearching] = useState(false)
   const [location, setLocation] = useState<Address | null>(!editingRemote && item && data?.address
@@ -182,7 +182,7 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
 
   function field(key: keyof DraftFields, label: string, placeholder = '') {
     const input = {
-      value: fields[key], placeholder, 'aria-label': label,
+      name: key, value: fields[key], placeholder, 'aria-label': label,
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const value = event.target.value
         edited.current.add(key)
@@ -205,31 +205,44 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
     (!remoteListings || +value <= 2147483647)
   const moveIn = fields.moveIn.trim()
   const incompleteDate = remoteListings && !immediate && !validDate(moveIn)
-  const errors = [
-    (photos.length < 3 || photos.length > 10) && '사진을 3~10장 추가해주세요.',
-    pending.length > 0 && '남은 사진을 업로드해주세요.',
-    !fields.title.trim() && '제목을 입력해주세요.',
-    remoteListings && fields.title.trim().length > 50 && '제목은 50자까지 입력해주세요.',
-    remoteListings && tags.length > 10 && '태그는 10개까지 선택해주세요.',
-    !validAmount(fields.deposit) && '보증금을 0 이상의 정수로 입력해주세요.',
-    (!validAmount(fields.rent) || (!remoteListings && +fields.rent === 0)) &&
-      (remoteListings ? '월세를 0 이상의 정수로 입력해주세요.' : '월세를 1 이상의 정수로 입력해주세요.'),
-    incompleteDate && '입주 가능일을 YYYY-MM-DD 형식의 유효한 날짜로 입력하거나 즉시 입주를 선택해주세요.',
-    !remoteListings && !immediate && !moveIn && '입주 가능일을 입력하거나 즉시 입주를 선택해주세요.',
-    !remoteListings && shortTerm && !endDate && '단기 매물의 종료일을 입력해주세요.',
-    !editingRemote && !location && '주소 검색에서 매물 주소를 선택해주세요.',
-    !remoteListings && !fields.description.trim() && '설명을 입력해주세요.',
-    !(remoteListings ? /^https:\/\/open\.kakao\.com\/\S+$/ : /^https:\/\/open\.kakao\.com\/o\/[a-zA-Z0-9_-]+\/?$/)
-      .test(link.trim()) && '오픈채팅 링크 형식이 아니에요.',
-  ].filter(Boolean)
+  const errors: { target: string; message: string }[] = []
+  function issue(target: string, message: string) {
+    errors.push({ target, message })
+  }
+
+  if (photos.length < 3 || photos.length > 10) issue('.photo-strip input, .photo-strip button', '사진을 3~10장 추가해주세요.')
+  if (pending.length) issue('.retry-images', '남은 사진을 업로드해주세요.')
+  if (!fields.title.trim()) issue('[name=title]', '제목을 입력해주세요.')
+  if (remoteListings && fields.title.trim().length > 50) issue('[name=title]', '제목은 50자까지 입력해주세요.')
+  if (!validAmount(fields.deposit)) issue('[name=deposit]', '보증금을 0 이상의 정수로 입력해주세요.')
+  if (!validAmount(fields.rent) || (!remoteListings && +fields.rent === 0)) {
+    issue('[name=rent]', remoteListings ? '월세를 0 이상의 정수로 입력해주세요.' : '월세를 1 이상의 정수로 입력해주세요.')
+  }
+  if (incompleteDate) issue('[name=moveIn]', '입주 가능일을 YYYY-MM-DD 형식의 유효한 날짜로 입력하거나 즉시 입주를 선택해주세요.')
+  if (!remoteListings && !immediate && !moveIn) issue('[name=moveIn]', '입주 가능일을 입력하거나 즉시 입주를 선택해주세요.')
+  if (!remoteListings && shortTerm && !endDate) issue('[type=date]', '단기 매물의 종료일을 입력해주세요.')
+  if (!editingRemote && !location) issue('.address-row button', '주소 검색에서 매물 주소를 선택해주세요.')
+  if (remoteListings && tags.length > 10) issue('.add-tag input', '태그는 10개까지 선택해주세요.')
+  if (!remoteListings && !fields.description.trim()) issue('[name=description]', '설명을 입력해주세요.')
+  if (!(remoteListings ? /^https:\/\/open\.kakao\.com\/\S+$/ : /^https:\/\/open\.kakao\.com\/o\/[a-zA-Z0-9_-]+\/?$/)
+      .test(link.trim())) {
+    issue('[type=url]', '오픈채팅 링크 형식이 아니에요.')
+  }
+
+  function goToError() {
+    const dialog = validation.current
+    dialog?.close()
+    const field = dialog?.closest('main')?.querySelector<HTMLElement>(errors[0].target)
+    field?.focus({ preventScroll: true })
+    field?.scrollIntoView({ block: 'center', inline: 'nearest' })
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (busy || reading || submitting.current) return
-    setAttempted(true)
     setSaveError('')
-    if (errors.length || (!editingRemote && !location)) {
-      errorsRef.current?.focus()
+    if (errors.length) {
+      validation.current?.showModal()
       return
     }
     submitting.current = true
@@ -375,12 +388,18 @@ function ListingForm({ items, onSaved, item }: Props & { item?: Listing }) {
         <details><summary>오픈채팅 만드는 방법</summary>카카오톡에서 1:1 오픈채팅방을 만들고 공유 링크를 복사해 붙여 넣어주세요.</details>
       </div>
       <div ref={errorsRef} tabIndex={-1} className="save-errors" role="alert">
-        {attempted && errors.map(error => <div key={String(error)}>{error}</div>)}
         {saveError}
       </div>
       <div className="contact-bar"><button className="contact" disabled={busy || reading || saving || pending.length > 0}>
         {saving ? '저장 중…' : item ? '수정 완료' : '등록하기'}</button></div>
     </form>
+    <dialog className="listing-validation" ref={validation} aria-labelledby="validation-heading">
+      <h2 id="validation-heading">{item ? '수정' : '등록'} 전에 확인해 주세요</h2>
+      <ul key={errors[0]?.target} tabIndex={0}>
+        {errors.map(({ message }) => <li key={message}>{message}</li>)}
+      </ul>
+      <button type="button" className="primary" onClick={goToError}>확인</button>
+    </dialog>
     {searching && <AddressSearch select={setLocation} close={() => setSearching(false)} />}
   </main>
 }

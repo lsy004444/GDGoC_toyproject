@@ -71,3 +71,24 @@ dialog.address-search { inset: 0; margin: auto; height: fit-content; max-height:
   .create-page .choices button { padding: 0 9px }
   .create-page .campus button { font-size: 13px }
 }
+
+dialog.listing-validation[open] {
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100dvh - 48px - env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+.listing-validation h2 { font-size: 18px }
+.listing-validation ul {
+  margin: 0;
+  padding-left: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  line-height: 1.6;
+}
+.listing-validation li + li { margin-top: 8px }
+.listing-validation .primary { flex: none; width: 100% }
