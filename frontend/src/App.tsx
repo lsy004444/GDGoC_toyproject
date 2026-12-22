@@ -132,11 +132,15 @@ const contactNotes = [
 function ListingContact({ url }: { url?: string }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const close = () => dialog.current?.close()
+  const loggedIn = useAccount(state => !!state.email)
+  const navigate = useNavigate()
+  const needLogin = remoteAuth && !loggedIn
 
   return <>
     <div className="contact-bar">
-      <button className="contact" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
-        작성자에게 연락하기
+      <button className="contact" aria-haspopup={needLogin ? undefined : 'dialog'}
+              onClick={() => needLogin ? navigate('/login') : dialog.current?.showModal()}>
+        {needLogin ? '로그인하고 연락하기' : '작성자에게 연락하기'}
       </button>
     </div>
     <dialog className="contact-dialog" ref={dialog} aria-label="작성자에게 연락하기"
@@ -260,7 +264,7 @@ function ListingDetail({ items }: { items: Listing[] }) {
                               position={{ lat: item.lat, lng: item.lng }} approximate />
               <small>개인정보 보호를 위해 대략적인 위치만 표시해요.</small>
               <p>{item.tags.map(tag => <span className="tag" key={tag}>{tag}</span>)}</p>
-              <p>{item.description}</p>
+              <p style={{ whiteSpace: 'pre-line' }}>{item.description}</p>
               {!remoteListings && <footer className="listing-author">
                 <span className="author-avatar"><Icon name="user" /></span>
                 <div>성신자취생<small>학교 메일 인증 완료</small></div>
